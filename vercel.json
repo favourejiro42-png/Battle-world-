@@ -1,6 +1,6 @@
 {
   "functions": {
-    "api/battle.js": {
+    "api/**/*.js": {
       "maxDuration": 60
     }
   }

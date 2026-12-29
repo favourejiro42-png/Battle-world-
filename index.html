@@ -1,20 +1,59 @@
 <!doctype html>
 <html lang="en">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-  <meta name="theme-color" content="#090914">
-  <meta name="description" content="Battle World by StoryLoft. Where universes collide.">
-  <title>Battle World | Where Universes Collide</title>
-  <link rel="manifest" href="manifest.json">
-  <link rel="icon" href="icon-192.png">
-  <link rel="apple-touch-icon" href="icon-192.png">
-  <link rel="stylesheet" href="style.css">
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#090714">
+  <meta name="description" content="BATTLE WORLD: Where Universes Collide. Create characters, run AI analyses, and fight synchronized Live Battles.">
+  <title>BATTLE WORLD | Where Universes Collide</title>
+  <link rel="icon" type="image/jpeg" href="./assets/icon.jpg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;600;700;800;900&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="./styles.css">
 </head>
 <body>
-  <div class="ambient ambient-one"></div><div class="ambient ambient-two"></div>
-  <main id="app" aria-live="polite"><div class="boot"><img src="icon-192.png" alt=""><p>Entering the arena…</p></div></main>
-  <nav id="nav" class="bottom-nav" aria-label="Main navigation" hidden></nav>
-  <script type="module" src="app.js"></script>
+  <!-- Splash / loading -->
+  <section class="splash" id="splash">
+    <img class="splash-bg" src="./assets/splash.jpg" alt="">
+    <div class="splash-shade"></div>
+    <div class="splash-content">
+      <p class="eyebrow">AN OFFICIAL STORYLOFT PRODUCT</p>
+      <h1>BATTLE <span>WORLD</span></h1>
+      <p class="tagline">WHERE UNIVERSES COLLIDE</p>
+      <div class="loading-track"><i></i></div>
+      <small id="splash-label">LOADING BATTLE WORLD…</small>
+    </div>
+  </section>
+
+  <div id="app" class="app hidden">
+    <header class="app-header">
+      <button class="icon-btn" id="back-btn" aria-label="Back">←</button>
+      <div class="header-brand">
+        <b>BATTLE WORLD</b>
+        <small>by StoryLoft</small>
+      </div>
+      <div class="head-actions">
+        <button class="icon-btn" id="head-vault" title="Character Vault">◈</button>
+        <button class="icon-btn" id="head-settings" title="Settings">⚙</button>
+      </div>
+    </header>
+
+    <main class="page" id="page"></main>
+
+    <nav class="bottom-nav" id="bottom-nav">
+      <button class="nav-btn active" data-nav="home"><span class="nav-ico">⌂</span><span>Home</span></button>
+      <button class="nav-btn" data-nav="versus"><span class="nav-ico">⚔</span><span>Versus</span></button>
+      <button class="nav-btn" data-nav="live"><span class="nav-ico">◎</span><span>Live</span></button>
+      <button class="nav-btn" data-nav="vault"><span class="nav-ico">◈</span><span>Vault</span></button>
+      <button class="nav-btn" data-nav="rankings"><span class="nav-ico">♜</span><span>Rankings</span></button>
+      <button class="nav-btn" data-nav="profile"><span class="nav-ico">☻</span><span>Profile</span></button>
+    </nav>
+  </div>
+
+  <div class="toast" id="toast"></div>
+  <div class="modal-layer hidden" id="modal-layer"><div class="sheet" id="modal"></div></div>
+
+  <script type="module" src="./app.js"></script>
 </body>
 </html>

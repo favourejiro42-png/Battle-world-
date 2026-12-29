@@ -1,11 +1,13 @@
 {
   "name": "battle-world",
+  "version": "1.0.0",
   "private": true,
   "type": "module",
+  "description": "BATTLE WORLD — Where Universes Collide. An official StoryLoft product.",
   "engines": {
-    "node": ">=20"
+    "node": "22.x"
   },
   "dependencies": {
-    "firebase-admin": "^13.0.0"
+    "firebase-admin": "^12.7.0"
   }
 }
