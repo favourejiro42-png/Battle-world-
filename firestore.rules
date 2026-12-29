@@ -1,0 +1,78 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() { return request.auth != null; }
+
+    function validCharacter(data) {
+      return data.keys().hasAll(['owner','name','universe','bio','powers','feats','weaknesses','equipment'])
+        && data.keys().hasOnly(['owner','name','universe','bio','powers','feats','weaknesses','equipment'])
+        && data.owner is string && data.name is string && data.name.size() > 0 && data.name.size() <= 150
+        && data.universe is string && data.universe.size() <= 150
+        && data.bio is string && data.bio.size() <= 1500
+        && data.powers is string && data.powers.size() <= 1500
+        && data.feats is string && data.feats.size() <= 1500
+        && data.weaknesses is string && data.weaknesses.size() <= 1500
+        && data.equipment is string && data.equipment.size() <= 1500;
+    }
+
+    match /characters/{characterId} {
+      allow read: if signedIn() && resource.data.owner == request.auth.uid;
+      allow create: if signedIn() && validCharacter(request.resource.data)
+        && request.resource.data.owner == request.auth.uid;
+      allow update: if signedIn() && resource.data.owner == request.auth.uid
+        && validCharacter(request.resource.data) && request.resource.data.owner == request.auth.uid;
+      allow delete: if signedIn() && resource.data.owner == request.auth.uid;
+    }
+
+    match /characterFiles/{fileId} {
+      allow read: if signedIn() && resource.data.owner == request.auth.uid;
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly(['owner','characterId','name','path','size','contentType','createdAt'])
+        && request.resource.data.owner == request.auth.uid
+        && request.resource.data.characterId is string
+        && request.resource.data.name is string && request.resource.data.name.size() <= 200
+        && request.resource.data.path is string
+        && request.resource.data.path.matches('users/' + request.auth.uid + '/characters/.*')
+        && request.resource.data.size is int && request.resource.data.size > 0 && request.resource.data.size <= 15 * 1024 * 1024
+        && request.resource.data.createdAt is int;
+      allow update, delete: if false;
+    }
+
+    match /rooms/{roomCode} {
+      allow get: if signedIn();
+      allow list: if false;
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly(['host','guest','hostChar','guestChar','hostName','guestName','status','createdAt'])
+        && request.resource.data.host == request.auth.uid
+        && request.resource.data.guest == null
+        && request.resource.data.hostChar == null && request.resource.data.guestChar == null
+        && request.resource.data.hostName == '' && request.resource.data.guestName == ''
+        && request.resource.data.status == 'waiting';
+      allow update: if signedIn()
+        && resource.data.status == 'waiting'
+        && request.resource.data.status == 'waiting'
+        && (
+          (resource.data.guest == null && request.auth.uid != resource.data.host
+            && request.resource.data.guest == request.auth.uid
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['guest']))
+          ||
+          (request.auth.uid == resource.data.host
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['hostChar','hostName'])
+            && (request.resource.data.hostChar == null || request.resource.data.hostChar is string)
+            && request.resource.data.hostName is string && request.resource.data.hostName.size() <= 150)
+          ||
+          (request.auth.uid == resource.data.guest
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['guestChar','guestName'])
+            && (request.resource.data.guestChar == null || request.resource.data.guestChar is string)
+            && request.resource.data.guestName is string && request.resource.data.guestName.size() <= 150)
+        );
+      allow delete: if false;
+    }
+
+    match /battles/{battleId} {
+      allow read: if signedIn() && request.auth.uid in resource.data.players;
+      allow create, update, delete: if false;
+    }
+    match /usage/{usageId} { allow read, write: if false; }
+  }
+}
