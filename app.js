@@ -30,7 +30,7 @@ let roomUnsub = null;
 let battleUnsub = null;
 let chatUnsub = null;
 let battleClock = null;
-let finalizeCalled = false;
+let finalizeCalled = false; finalizeResult = null; roomData = null;
 let finalizeResult = null;
 
 // Rankings state
@@ -169,7 +169,8 @@ function authSheet(mode) {
 }
 
 function showApp() {
-  $("#app").classList.remove("hidden");
+  $("#splash").classList.add("hidden");
+  $("#app").classList.remove("hidden", "signed-out");
   go("home");
 }
 
@@ -374,14 +375,7 @@ function simulationView() {
   if (result) {
     const lines = String(result.report || "").split("\n").map(s => s.trim()).filter(s => s.length > 14).slice(0, 8);
     const log = lines.map((l, i) => `<div class="activity-item"><div class="dot"></div><p><small class="muted">00:${String(i * 7).padStart(2, "0")}</small> ${escapeHtml(l)}</p></div>`).join("");
-    const hostWin = /character a wins/i.test(result.verdict || "");
-    const guestWin = /character b wins/i.test(result.verdict || "");
-    const hPct = hostWin ? 72 : guestWin ? 30 : 50;
     body = `<div class="card"><p class="eyebrow">⚔ LIVE BATTLE LOG</p><div class="timeline">${log || "<p class='muted'>Narrative report available below.</p>"}</div></div>
-    <div class="card"><p class="eyebrow">📈 BATTLE PROGRESS</p>
-      <div class="bar-row"><div class="bar-top"><span>Challenger A</span><b>${hPct}%</b></div><div class="bar-track"><i style="width:${hPct}%"></i></div></div>
-      <div class="bar-row"><div class="bar-top"><span>Challenger B</span><b>${100 - hPct}%</b></div><div class="bar-track"><i style="width:${100 - hPct}%"></i></div></div>
-    </div>
     <div class="verdict-panel"><p class="eyebrow">🏆 FINAL VERDICT</p><h2>${escapeHtml(result.verdict || "INCONCLUSIVE")}</h2><pre>${escapeHtml(result.report || "")}</pre></div>
     <div class="battle-actions" style="display:flex;gap:10px;margin-top:12px">
       <button class="btn ghost block" id="replay-battle">▶ REPLAY</button>
@@ -777,7 +771,7 @@ async function extractFile() {
     setProgress(88, "Sending text to World Intelligence…");
     const result = await api("/api/groq", {
       task: "extract",
-      payload: { filename: file.name, format: parsed.format, text: parsed.text.slice(0, 24000) }
+      payload: { filename: file.name, format: parsed.format, text: parsed.text.slice(0, 14000) }
     });
     clearProgress();
     extractionDraft = normalizeDraft(result, file.name, parsed.format);
@@ -936,7 +930,7 @@ function bindRoomPage() {
   }
   if (!roomUnsub) {
     roomUnsub = onSnapshot(doc(db, "rooms", currentRoomId), snap => {
-      if (!snap.exists) { $("#room-stage-root").innerHTML = `<div class="empty-state"><h3>Room not found</h3><button class="btn primary" data-goto="live">BACK TO LOBBY</button></div>`; return; }
+      if (!snap.exists()) { $("#room-stage-root").innerHTML = `<div class="empty-state"><h3>Room not found</h3><button class="btn primary" data-goto="live">BACK TO LOBBY</button></div>`; return; }
       roomData = snap.data();
       if (roomData.battleId) { currentBattleId = roomData.battleId; subscribeBattle(roomData.battleId); }
       else renderRoomLobby();
@@ -1001,7 +995,7 @@ function renderRoomLobby() {
 }
 
 function subscribeChat() {
-  if (chatUnsub) return;
+  if (chatUnsub) chatUnsub();
   chatUnsub = onSnapshot(collection(db, "rooms", currentRoomId, "chat"), snap => {
     const msgs = snap.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => (a.createdAt?.seconds || 0) - (b.createdAt?.seconds || 0));
     const box = $("#chat-msgs");
@@ -1040,7 +1034,7 @@ function subscribeBattle(battleId) {
   if (battleUnsub && currentBattleId === battleId) return;
   currentBattleId = battleId;
   battleUnsub = onSnapshot(doc(db, "battles", battleId), snap => {
-    if (!snap.exists) return;
+    if (!snap.exists()) return;
     battleData = snap.data();
     renderBattleCinematic();
   }, () => {});
@@ -1196,9 +1190,10 @@ async function bindProfilePage() {
     const all = [...asHost.docs, ...asGuest.docs].sort((a, b) => (b.data().finalizedAt?.seconds || 0) - (a.data().finalizedAt?.seconds || 0)).slice(0, 10);
     slot.innerHTML = all.length ? all.map(d => {
       const v = d.data();
-      const label = v.result === "host_win" ? `Win vs ${v.guestCharacterName || "Guest"}`
-        : v.result === "guest_win" ? `Loss vs ${v.hostCharacterName || "Host"}`
-        : v.result === "draw" ? `Draw vs ${v.guestCharacterName || v.hostCharacterName || "Opponent"}` : "Inconclusive battle";
+      const mineHost = v.hostId === currentUser.uid;
+      const foe = escapeHtml((mineHost ? v.guestCharacterName : v.hostCharacterName) || "Opponent");
+      const label = v.result === "draw" ? `Draw vs ${foe}`
+        : v.result === "host_win" || v.result === "guest_win" ? `${(v.result === "host_win") === mineHost ? "Win" : "Loss"} vs ${foe}` : "Inconclusive battle";
       const delta = v.hostId === currentUser.uid ? v.deltaHost : v.deltaGuest;
       const cls = delta > 0 ? "delta-up" : delta < 0 ? "delta-down" : "delta-flat";
       return `<div class="activity-item"><div class="dot"></div><p>${label}<br><small class="muted">Rating ${v.hostId === currentUser.uid ? v.ratingHostBefore : v.ratingGuestBefore} → ${v.hostId === currentUser.uid ? v.ratingHostAfter : v.ratingGuestAfter} <b class="${cls}">${delta >= 0 ? "+" : ""}${delta}</b></small></p></div>`;
@@ -1229,8 +1224,10 @@ function boot() {
       showApp();
     } else {
       leaveRoomSubscriptions();
-      $("#app").classList.add("hidden");
-      $("#splash").classList.remove("hidden");
+      closeModal();
+      $("#splash").classList.add("hidden");
+      $("#app").classList.remove("hidden");
+      $("#app").classList.add("signed-out");
       page.innerHTML = welcomeView();
       bindWelcome();
     }

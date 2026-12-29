@@ -15,7 +15,7 @@ separate devices, and compete on a server-computed **Elo leaderboard**.
 | Frontend | Responsive vanilla ES modules (`index.html`, `app.js`, `styles.css`), dark purple / black / blue / gold cosmic theme |
 | Client data | Firebase Authentication + Cloud Firestore web SDK 13 |
 | Parsing | PDF.js 3.11 (selectable PDF text), Mammoth.js 1.6 (DOCX), native TXT/HTML parsing |
-| AI | Groq `llama-3.3-70b-versatile`, called only from secure serverless functions |
+| AI | Groq `openai/gpt-oss-120b`, called only from secure serverless functions |
 | Backend | Vercel Node.js functions (`api/`) with Firebase Admin SDK, ID-token verification, transactions, rate limiting |
 | Competitive logic | Server-side Elo (start 1000, K=32), idempotent finalized-battle records |
 | Android wrapper | FreeWebToApp owns push notifications; no OneSignal / duplicate push SDK |
