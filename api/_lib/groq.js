@@ -11,9 +11,9 @@ export async function callGroq(systemPrompt, userPayload, options = {}) {
     throw err;
   }
 
-  const maxTokens = options.maxTokens ?? 2200;
+  const maxTokens = options.maxTokens ?? 3500;
   const temperature = options.temperature ?? 0.2;
-  const model = options.model ?? "llama-3.3-70b-versatile";
+  const model = options.model ?? process.env.GROQ_MODEL ?? "openai/gpt-oss-120b";
 
   let serialized;
   try {
@@ -42,7 +42,8 @@ export async function callGroq(systemPrompt, userPayload, options = {}) {
       body: JSON.stringify({
         model,
         temperature,
-        max_tokens: maxTokens,
+        max_completion_tokens: maxTokens,
+        reasoning_effort: "low",
         response_format: { type: "json_object" },
         messages: [
           { role: "system", content: systemPrompt },

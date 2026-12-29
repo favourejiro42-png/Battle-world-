@@ -48,7 +48,7 @@ export async function enforceRateLimit(uid, bucket) {
         count: data.count + 1,
         windowStart: data.windowStart,
         bucket,
-        updatedAt: serverTimestamp,
+        updatedAt: serverTimestamp(),
       },
       { merge: true }
     );
