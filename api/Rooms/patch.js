@@ -1,6 +1,6 @@
-import { requireUser, sendError } from "../../_lib/auth.js";
-import { getDb, serverTimestamp } from "../../_lib/admin.js";
-import { publicRoom } from "../../_lib/rooms.js";
+import { requireUser, sendError } from "../_lib/auth.js";
+import { getDb, serverTimestamp } from "../_lib/admin.js";
+import { publicRoom } from "../_lib/rooms.js";
 
 /**
  * Room state mutations allowed for participants:
