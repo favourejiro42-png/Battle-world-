@@ -46,7 +46,7 @@ export async function callGroq(systemPrompt, userPayload, options = {}) {
         reasoning_effort: "low",
         response_format: { type: "json_object" },
         messages: [
-          { role: "system", content: systemPrompt },
+          { role: "system", content: systemPrompt + " Write all text in plain, simple English sentences. Never use markdown, headings, asterisks, tables or decorative symbols. Call fighters by their names." },
           { role: "user", content: serialized },
         ],
       }),
