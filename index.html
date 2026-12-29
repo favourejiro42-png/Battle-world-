@@ -11,6 +11,13 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;600;700;800;900&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="./styles.css">
+<script>
+function bwError(m){var l=document.getElementById('splash-label');if(l){l.textContent=m;l.style.fontSize='14px';}}
+addEventListener('error',function(e){bwError(e.message||'Could not load '+(e.target.src||e.target.href||'a file'));},true);
+addEventListener('unhandledrejection',function(e){bwError(String(e.reason));});
+setTimeout(function(){var s=document.getElementById('splash'),l=document.getElementById('splash-label');
+if(s&&!s.classList.contains('hidden')&&l.textContent.indexOf('LOADING')===0)bwError('App code did not start. Check app.js and firebase.js.');},10000);
+</script>
 </head>
 <body>
   <!-- Splash / loading -->
