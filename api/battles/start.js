@@ -1,7 +1,7 @@
-import { requireUser, sendError } from "../../_lib/auth.js";
-import { enforceRateLimit } from "../../_lib/ratelimit.js";
-import { getDb, serverTimestamp } from "../../_lib/admin.js";
-import { callGroq } from "../../_lib/groq.js";
+import { requireUser, sendError } from "../_lib/auth.js";
+import { enforceRateLimit } from "../_lib/ratelimit.js";
+import { getDb, serverTimestamp } from "../_lib/admin.js";
+import { callGroq } from "../_lib/groq.js";
 
 /**
  * Fixed cinematic phase skeleton. The AI supplies narration text for each
@@ -101,7 +101,7 @@ export default async function handler(req, res) {
         conditions,
         phaseOrder: PHASES.map((p) => p.title),
       },
-      { maxTokens: 3000, timeoutMs: 55000 }
+      { maxTokens: 4000, timeoutMs: 55000 }
     );
 
     const scenes = Array.isArray(ai.scenes) ? ai.scenes.filter((s) => typeof s === "string") : [];

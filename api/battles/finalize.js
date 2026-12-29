@@ -1,7 +1,7 @@
-import { requireUser, sendError } from "../../_lib/auth.js";
-import { enforceRateLimit } from "../../_lib/ratelimit.js";
-import { getDb, serverTimestamp, increment } from "../../_lib/admin.js";
-import { computeElo, INITIAL_RATING, K_FACTOR } from "../../_lib/elo.js";
+import { requireUser, sendError } from "../_lib/auth.js";
+import { enforceRateLimit } from "../_lib/ratelimit.js";
+import { getDb, serverTimestamp, increment } from "../_lib/admin.js";
+import { computeElo, INITIAL_RATING, K_FACTOR } from "../_lib/elo.js";
 
 const RESULT = {
   host: "host_win",
