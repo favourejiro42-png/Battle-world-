@@ -58,6 +58,8 @@ function go(name, replace = false) {
   if (name !== "room") leaveRoomSubscriptions();
   document.querySelectorAll(".nav-btn").forEach(b => b.classList.toggle("active", b.dataset.nav === name));
   $("#back-btn").style.visibility = MAIN_PAGES.has(name) ? "hidden" : "visible";
+  $("#back-btn").style.display = name === "home" ? "none" : "";
+  $("#head-logo").style.display = name === "home" ? "block" : "none";
   render();
 }
 
@@ -366,17 +368,17 @@ function analysisResultHtml(r) {
   </div>
   <div class="card"><p class="eyebrow">★ KEY ABILITIES</p>${abilities.length ? abilities.map(a => `<div class="activity-item"><div class="dot"></div><p>${escapeHtml(a)}</p></div>`).join("") : '<p class="muted">No confirmed abilities supplied in the dossier.</p>'}</div>
   <div class="card"><p class="eyebrow">⚠️ LIMITATIONS & UNKNOWNS</p>${limits.length ? limits.map(a => `<div class="activity-item"><div class="dot" style="background:var(--red)"></div><p>${escapeHtml(a)}</p></div>`).join("") : '<p class="muted">No limitations documented. Unknown does not mean none.</p>'}</div>
-  <div class="verdict-panel"><p class="eyebrow">🏆 FINAL VERDICT</p><h2>${escapeHtml(r.verdict || "EVIDENCE ASSESSMENT")}</h2><pre>${escapeHtml(r.report || JSON.stringify(r, null, 2))}</pre></div>`;
+  <div class="verdict-panel"><p class="eyebrow">🏆 FINAL VERDICT</p><h2>${escapeHtml(r.verdict || "EVIDENCE ASSESSMENT")}</h2><pre>${escapeHtml(tidy(r.report || r.verdict))}</pre></div>`;
 }
 
 function simulationView() {
   const result = lastAnalysis;
   let body = `<div class="empty-state"><div class="big">✦</div><h3>No battle run yet</h3><p>Configure a matchup in the Versus tab and run the analysis.</p><button class="btn primary" data-go="versus" style="margin-top:12px">CONFIGURE MATCHUP</button></div>`;
   if (result) {
-    const lines = String(result.report || "").split("\n").map(s => s.trim()).filter(s => s.length > 14).slice(0, 8);
+    const lines = tidy(result.report).split("\n").map(s => s.trim()).filter(s => s.length > 14).slice(0, 8);
     const log = lines.map((l, i) => `<div class="activity-item"><div class="dot"></div><p><small class="muted">00:${String(i * 7).padStart(2, "0")}</small> ${escapeHtml(l)}</p></div>`).join("");
     body = `<div class="card"><p class="eyebrow">⚔ LIVE BATTLE LOG</p><div class="timeline">${log || "<p class='muted'>Narrative report available below.</p>"}</div></div>
-    <div class="verdict-panel"><p class="eyebrow">🏆 FINAL VERDICT</p><h2>${escapeHtml(result.verdict || "INCONCLUSIVE")}</h2><pre>${escapeHtml(result.report || "")}</pre></div>
+    <div class="verdict-panel"><p class="eyebrow">🏆 FINAL VERDICT</p><h2>${escapeHtml(result.verdict || "INCONCLUSIVE")}</h2><pre>${escapeHtml(tidy(result.report))}</pre></div>
     <div class="battle-actions" style="display:flex;gap:10px;margin-top:12px">
       <button class="btn ghost block" id="replay-battle">▶ REPLAY</button>
       <button class="btn primary block" id="share-result">⤴ SHARE RESULT</button>
@@ -530,7 +532,6 @@ function bindCreateForm() {
   input?.addEventListener("change", () => {
     const file = input.files[0];
     if (!file) return;
-    if (file.size > 300 * 1024) { toast("Image kept under 300 KB for fast loading."); return; }
     const reader = new FileReader();
     reader.onload = () => {
       const img = new Image();
@@ -612,6 +613,8 @@ function editCharacter(c) {
     <button class="btn primary block" type="submit">SAVE CHANGES</button>
   </form>`);
   $("#close-edit").onclick = closeModal;
+  let newImage = null;
+  photoField($("#edit-character-form"), c.imageUrl, url => { newImage = url; });
   $("#edit-character-form").onsubmit = async e => {
     e.preventDefault();
     const f = new FormData(e.currentTarget);
@@ -622,6 +625,7 @@ function editCharacter(c) {
       feats: f.get("feats").trim(), weaknesses: f.get("weaknesses").trim(),
       source: f.get("source").trim(), updatedAt: serverTimestamp()
     };
+    if (newImage) update.imageUrl = newImage;
     try {
       await updateDoc(doc(db, "characters", c.id), update);
       await loadCharacters(); closeModal(); toast("Character updated."); go("vault");
@@ -656,10 +660,11 @@ async function runBattle() {
     const result = await api("/api/groq", {
       task: "battle",
       payload: {
-        characterA: a, characterB: b,
+        characterA: { ...a, imageUrl: undefined }, characterB: { ...b, imageUrl: undefined },
         conditions: { environment: $("#environment").value, knowledge: $("#knowledge").value, preparation: $("#prep").value }
       }
     });
+    for (const key of ["verdict", "report"]) result[key] = String(result[key] || "").replace(/Character A\b/g, () => a.name).replace(/Character B\b/g, () => b.name);
     lastAnalysis = result;
     const verdictLabel = result.verdict || "Inconclusive";
     $("#estimate-chip").textContent = verdictLabel;
@@ -685,7 +690,7 @@ async function analyzeCharacter() {
   const out = $("#analysis-output");
   out.innerHTML = `<div class="status-line">Analyzing supplied evidence…</div>`;
   try {
-    lastAnalysis = await api("/api/groq", { task: "character", payload: { character: c } });
+    lastAnalysis = await api("/api/groq", { task: "character", payload: { character: { ...c, imageUrl: undefined } } });
     out.innerHTML = analysisResultHtml(lastAnalysis);
   } catch (e) { out.innerHTML = `<div class="scanned-warning" style="color:var(--red)">${escapeHtml(e.message)}</div>`; }
 }
@@ -703,7 +708,11 @@ function loadScript(src) {
   });
 }
 
+function setStep(n) {
+  document.querySelectorAll(".step").forEach((s, i) => { s.classList.toggle("done", i < n - 1); s.classList.toggle("active", i === n - 1); });
+}
 function setProgress(pct, label) {
+  setStep(2);
   const box = $("#extract-progress"); if (!box) return;
   box.classList.remove("hidden");
   $("#extract-bar").style.width = `${Math.min(100, Math.round(pct))}%`;
@@ -802,8 +811,8 @@ function updatePreview() {
   const c = extractionDraft.characters[0] || {};
   box.innerHTML = [
     ["Character Name", c.name || "—"], ["Universe", c.universe || "—"],
-    ["Abilities", (c.abilities || "—").slice(0, 60)], ["Feats", (c.feats || "—").slice(0, 60)],
-    ["Weaknesses", (c.weaknesses || "—").slice(0, 60)], ["Story Summary", (extractionDraft.summary || "—").slice(0, 80)]
+    ["Abilities", c.abilities || "—"], ["Feats", c.feats || "—"],
+    ["Weaknesses", c.weaknesses || "—"], ["Story Summary", extractionDraft.summary || "—"]
   ].map(([k, v]) => `<div class="preview-row"><span>${k}</span><span>${escapeHtml(v)}</span></div>`).join("");
 }
 
@@ -811,6 +820,7 @@ function renderExtractionReview() {
   const out = $("#extract-result");
   if (!extractionDraft || !out) return;
   const d = extractionDraft;
+  setStep(d.characters.some(c => c.saved) ? 4 : 3);
   const meta = `<div class="card"><p class="eyebrow">SOURCE REVIEW</p>
     ${d.summary ? `<p class="muted">${escapeHtml(d.summary)}</p>` : ""}
     ${d.universes.length ? `<div style="margin-top:8px">${d.universes.map(u => `<span class="chip blue">${escapeHtml(u)}</span>`).join(" ")}</div>` : ""}
@@ -842,6 +852,8 @@ function bindReviewCards() {
     card.querySelectorAll("[data-f]").forEach(input => {
       input.addEventListener("input", () => { extractionDraft.characters[i][input.dataset.f] = input.value; });
     });
+    const draft = extractionDraft.characters[i];
+    if (!draft.saved) photoField(card, draft.imageUrl, url => { draft.imageUrl = url; });
     card.querySelector("[data-save]").onclick = () => saveExtractedCharacter(i);
     card.querySelector("[data-remove]").onclick = () => { extractionDraft.characters.splice(i, 1); renderExtractionReview(); updatePreview(); };
   });
@@ -858,6 +870,7 @@ async function saveExtractedCharacter(i) {
       feats: c.feats.trim(), weaknesses: c.weaknesses.trim(),
       transformations: c.transformations.split(",").map(x => x.trim()).filter(Boolean),
       combatExperience: c.combatExperience.trim(),
+      imageUrl: c.imageUrl || null,
       source: `Extracted from ${extractionDraft.filename} (${extractionDraft.format})`,
       extracted: true, reviewed: true, private: true, createdAt: serverTimestamp()
     });
@@ -931,7 +944,11 @@ function bindRoomPage() {
   if (!roomUnsub) {
     roomUnsub = onSnapshot(doc(db, "rooms", currentRoomId), snap => {
       if (!snap.exists()) { $("#room-stage-root").innerHTML = `<div class="empty-state"><h3>Room not found</h3><button class="btn primary" data-goto="live">BACK TO LOBBY</button></div>`; return; }
+      const before = roomData;
       roomData = snap.data();
+      const host = roomData.hostId === currentUser.uid;
+      if (before && host && !before.guestId && roomData.guestId) phoneNotify("Battle World", `${roomData.guestName || "A challenger"} joined your room.`);
+      if (before && !host && !before.battleId && roomData.battleId) phoneNotify("Battle World", "Your battle has started.");
       if (roomData.battleId) { currentBattleId = roomData.battleId; subscribeBattle(roomData.battleId); }
       else renderRoomLobby();
     }, () => {});
@@ -1109,7 +1126,7 @@ function renderVerdict() {
       <div class="delta-chip">${escapeHtml(battleData.guest?.character?.name || "Guest")}<b class="${vf.deltaGuest > 0 ? "delta-up" : vf.deltaGuest < 0 ? "delta-down" : "delta-flat"}">${vf.deltaGuest >= 0 ? "+" : ""}${vf.deltaGuest}</b><small>${vf.ratingGuestBefore} → ${vf.ratingGuestAfter}</small></div>
     </div>`;
   }
-  slot.innerHTML = `<div class="verdict-panel"><p class="eyebrow">FINAL VERDICT</p><h2>${escapeHtml(title)}</h2><p class="muted">${escapeHtml(battleData.verdictReason || "")}</p><pre>${escapeHtml(battleData.report || "")}</pre>${deltas}</div>`;
+  slot.innerHTML = `<div class="verdict-panel"><p class="eyebrow">FINAL VERDICT</p><h2>${escapeHtml(title)}</h2><p class="muted">${escapeHtml(battleData.verdictReason || "")}</p><pre>${escapeHtml(tidy(battleData.report))}</pre>${deltas}</div>`;
 }
 
 async function finalizeBattle() {
@@ -1208,9 +1225,80 @@ function openSettingsSheet() {
   <div class="card"><b>🛡️ Security</b><p class="muted">Authoritative battles and ratings are server-only; clients cannot alter results.</p></div>
   <div class="sheet-actions"><button class="btn ghost" id="cancel-settings">CLOSE</button><button class="btn danger" id="sign-out">SIGN OUT</button></div>`);
   $("#close-settings").onclick = closeModal;
+  $("#modal").insertAdjacentHTML("beforeend", '<button class="btn ghost block" id="test-notify" style="margin-top:10px">Test notification</button>');
+  $("#test-notify").onclick = () => toast(phoneNotify("Battle World", "Notifications are working."));
   $("#cancel-settings").onclick = closeModal;
   $("#sign-out").onclick = () => signOut(auth);
 }
+
+/* ---------------- readable text + styled dropdowns ---------------- */
+function tidy(text) {
+  return String(text || "")
+    .replace(/[\u2010-\u2012]/g, "-")
+    .replace(/^\s*\|?[\s:|-]{3,}\|?\s*$/gm, "")
+    .replace(/^\s*\|(.*)\|\s*$/gm, (m, row) => row.split("|").map(x => x.trim()).join(": "))
+    .replace(/^\s*#{1,6}\s*/gm, "")
+    .replace(/\*\*|__|`/g, "")
+    .replace(/^\s*[*-]\s+/gm, "• ")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
+}
+function openPicker(select) {
+  const layer = document.createElement("div");
+  layer.className = "picker-layer";
+  layer.innerHTML = `<div class="picker">${[...select.options].map((o, i) => `<button type="button" data-i="${i}" class="${i === select.selectedIndex ? "on" : ""}">${escapeHtml(o.text)}</button>`).join("")}</div>`;
+  layer.onclick = e => {
+    const i = e.target.dataset.i;
+    if (i !== undefined) { select.selectedIndex = Number(i); select.dispatchEvent(new Event("change", { bubbles: true })); }
+    if (i !== undefined || e.target === layer) layer.remove();
+  };
+  document.body.appendChild(layer);
+}
+// Stop the phone's own list from opening, then show the themed one.
+document.addEventListener("mousedown", e => { if (e.target.closest?.("select")) e.preventDefault(); }, true);
+document.addEventListener("click", e => { const s = e.target.closest?.("select"); if (s && !s.disabled) { e.preventDefault(); openPicker(s); } }, true);
+
+/* ---------------- app wrapper notifications ---------------- */
+// Uses the wrapper's bridge (window.FreeApp). Does nothing in a normal browser.
+function phoneNotify(title, body) {
+  if (!window.FreeApp?.notify) return "Notifications only work inside the installed app.";
+  try { window.FreeApp.notify(title, body); return "Notification sent."; }
+  catch (e) { return `Notification failed: ${e.message}`; }
+}
+
+/* ---------------- character pictures ---------------- */
+async function shrinkImage(file) {
+  const img = await createImageBitmap(file);
+  const scale = Math.min(1, 240 / Math.max(img.width, img.height));
+  const canvas = document.createElement("canvas");
+  canvas.width = img.width * scale; canvas.height = img.height * scale;
+  canvas.getContext("2d").drawImage(img, 0, 0, canvas.width, canvas.height);
+  return canvas.toDataURL("image/jpeg", 0.82);
+}
+function photoField(parent, current, onPick) {
+  const label = document.createElement("label");
+  label.className = "photo-field";
+  label.innerHTML = `<img alt="" ${current ? `src="${escapeHtml(current)}"` : "hidden"}><span>${current ? "Change picture" : "Add picture"}</span><input type="file" accept="image/*" hidden>`;
+  label.querySelector("input").onchange = async e => {
+    const file = e.target.files[0];
+    if (!file) return;
+    try {
+      const url = await shrinkImage(file);
+      const img = label.querySelector("img");
+      img.src = url; img.hidden = false;
+      label.querySelector("span").textContent = "Change picture";
+      onPick(url);
+    } catch { toast("That picture could not be opened. Try a JPG or PNG."); }
+  };
+  parent.prepend(label);
+}
+// Show the chosen fighter's picture in the Versus Arena.
+document.addEventListener("change", e => {
+  if (e.target.id !== "fighter-a" && e.target.id !== "fighter-b") return;
+  const c = characters.find(x => x.id === e.target.value);
+  const avatar = e.target.closest(".fighter-card").querySelector(".avatar");
+  avatar.innerHTML = c?.imageUrl ? `<img src="${escapeHtml(c.imageUrl)}" alt="">` : escapeHtml((c?.name || (e.target.id === "fighter-a" ? "A" : "B"))[0]);
+});
 
 /* ---------------- boot ---------------- */
 
