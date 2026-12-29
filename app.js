@@ -17,6 +17,7 @@ let navStack = ["home"];
 let characters = [];
 let aiHistory = [];
 let myRanking = null;
+let myPhoto = null;
 let lastAnalysis = null;
 let extractionDraft = null;
 let vaultTab = "all";
@@ -192,6 +193,11 @@ async function loadAiHistory() {
     aiHistory = history.docs.map(d => ({ id: d.id, ...d.data() }))
       .sort((a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0));
   } catch (e) { aiHistory = []; }
+}
+async function loadMyPhoto() {
+  myPhoto = null;
+  try { myPhoto = (await getDoc(doc(db, "users", currentUser.uid))).data()?.photo || null; }
+  catch (e) { console.warn("Photo load:", e); }
 }
 async function loadMyRanking() {
   if (!currentUser) return;
@@ -431,7 +437,7 @@ function profileView() {
   const tier = battles >= 20 ? "SS ELITE" : battles >= 5 ? "S FIGHTER" : "ROOKIE";
   return `${pageTitle("YOUR IDENTITY", "USER PROFILE", "Your journey. Your legacy.")}
   <div class="card profile-head glow-purple">
-    ${avatarHtml({ name: currentUser?.displayName || "P", imageUrl: null }, true)}
+    <label class="my-photo" title="Change profile picture">${avatarHtml({ name: currentUser?.displayName || "P", imageUrl: myPhoto || "./assets/icon.jpg" }, true)}<span>✎</span><input type="file" id="my-photo-input" accept="image/*" hidden></label>
     <div style="flex:1"><p class="eyebrow">PLAYER</p><h2 style="font:900 18px Orbitron;margin:0 0 4px">${escapeHtml(currentUser?.displayName || "Arena Explorer")}</h2><span class="chip gold">${tier}</span><p class="muted" style="margin-top:6px">${escapeHtml(currentUser?.email || "")}</p></div>
   </div>
   <div class="stat-grid">
@@ -1197,6 +1203,18 @@ function emptyRank(kind) {
 /* ---------------- profile ---------------- */
 
 async function bindProfilePage() {
+  const input = $("#my-photo-input");
+  if (input) input.onchange = async () => {
+    const file = input.files[0];
+    if (!file) return;
+    try {
+      const url = await shrinkImage(file);
+      await setDoc(doc(db, "users", currentUser.uid), { photo: url }, { merge: true });
+      myPhoto = url;
+      if (activePage === "profile") render();
+      toast("Profile picture saved.");
+    } catch { toast("Your picture could not be saved. Check your connection or try another image."); }
+  };
   const slot = $("#profile-verified");
   if (!slot) return;
   try {
@@ -1308,7 +1326,7 @@ function boot() {
     currentUser = user;
     if (user) {
       closeModal();
-      await Promise.all([loadCharacters(), loadAiHistory(), loadMyRanking()]);
+      await Promise.all([loadCharacters(), loadAiHistory(), loadMyRanking(), loadMyPhoto()]);
       showApp();
     } else {
       leaveRoomSubscriptions();
