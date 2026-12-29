@@ -4,7 +4,7 @@ import { getFirestore } from "https://www.gstatic.com/firebasejs/13.5.1/firebase
 import { getStorage } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-storage.js";
 
 const firebaseConfig = {
-  apiKey: "AIzaSyDYasjuH-3Dhps-97-i9h9m13xey5oKXTco",
+  apiKey: "AIzaSyDYasjuH-3Dhps-97-i9hM13xey5oKXTco",
   authDomain: "battle-world-61edc.firebaseapp.com",
   projectId: "battle-world-61edc",
   storageBucket: "battle-world-61edc.firebasestorage.app",
