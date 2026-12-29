@@ -30,7 +30,7 @@ let roomUnsub = null;
 let battleUnsub = null;
 let chatUnsub = null;
 let battleClock = null;
-let finalizeCalled = false; finalizeResult = null; roomData = null;
+let finalizeCalled = false;
 let finalizeResult = null;
 
 // Rankings state
@@ -919,7 +919,7 @@ function leaveRoomSubscriptions() {
   [roomUnsub, battleUnsub, chatUnsub].forEach(u => { if (u) u(); });
   roomUnsub = battleUnsub = chatUnsub = null;
   if (battleClock) { clearInterval(battleClock); battleClock = null; }
-  battleData = null; currentBattleId = null; finalizeCalled = false;
+  battleData = null; currentBattleId = null; finalizeCalled = false; finalizeResult = null; roomData = null;
 }
 
 function bindRoomPage() {
