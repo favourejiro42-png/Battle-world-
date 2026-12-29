@@ -1,6 +1,6 @@
-import { requireUser, sendError } from "../_lib/auth.js";
-import { enforceRateLimit } from "../_lib/ratelimit.js";
-import { callGroq } from "../_lib/groq.js";
+import { requireUser, sendError } from "./_lib/auth.js";
+import { enforceRateLimit } from "./_lib/ratelimit.js";
+import { callGroq } from "./_lib/groq.js";
 
 /**
  * Protected Groq AI endpoint.
@@ -47,7 +47,7 @@ export default async function handler(req, res) {
       return res.status(400).json({ error: "Unknown AI task." });
     }
 
-    const result = await callGroq(INSTRUCTIONS[task], payload, { maxTokens: task === "extract" ? 2600 : 2200 });
+    const result = await callGroq(INSTRUCTIONS[task], payload, { maxTokens: 3500 });
     if (typeof result.report !== "string") {
       result.report = JSON.stringify(result, null, 2);
     }
