@@ -1,7 +1,7 @@
-import { requireUser, sendError } from "../_lib/auth.js";
-import { enforceRateLimit } from "../_lib/ratelimit.js";
-import { getDb, serverTimestamp } from "../_lib/admin.js";
-import { callGroq } from "../_lib/groq.js";
+import { requireUser, sendError } from "../../server/_lib/auth.js";
+import { enforceRateLimit } from "../../server/_lib/ratelimit.js";
+import { getDb, serverTimestamp } from "../../server/_lib/admin.js";
+import { callGroq } from "../../server/_lib/groq.js";
 
 /**
  * Fixed cinematic phase skeleton. The AI supplies narration text for each
