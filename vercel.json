@@ -1,7 +1,41 @@
 {
   "functions": {
-    "api/**/*.js": {
+    "api/index.js": {
       "maxDuration": 60
     }
-  }
+  },
+  "rewrites": [
+    {
+      "source": "/api/groq",
+      "destination": "/api/index?route=groq"
+    },
+    {
+      "source": "/api/leaderboard",
+      "destination": "/api/index?route=leaderboard"
+    },
+    {
+      "source": "/api/battles/start",
+      "destination": "/api/index?route=battles/start"
+    },
+    {
+      "source": "/api/battles/finalize",
+      "destination": "/api/index?route=battles/finalize"
+    },
+    {
+      "source": "/api/rooms/create",
+      "destination": "/api/index?route=rooms/create"
+    },
+    {
+      "source": "/api/rooms/join",
+      "destination": "/api/index?route=rooms/join"
+    },
+    {
+      "source": "/api/rooms/patch",
+      "destination": "/api/index?route=rooms/patch"
+    },
+    {
+      "source": "/api/rooms/royale",
+      "destination": "/api/index?route=rooms/royale"
+    }
+  ]
 }
