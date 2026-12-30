@@ -314,3 +314,4 @@ select{appearance:none;-webkit-appearance:none;width:100%;max-width:100%;backgro
 .my-photo{position:relative;cursor:pointer;flex:none}
 .my-photo .avatar{width:72px;height:72px;margin:0}
 .my-photo>span{position:absolute;right:-2px;bottom:-2px;width:26px;height:26px;border-radius:50%;display:grid;place-items:center;background:#8b5cf6;color:#fff;border:2px solid #17132e;font-size:13px}
+#offline-bar{position:fixed;left:10px;right:10px;bottom:calc(84px + env(safe-area-inset-bottom));z-index:90;padding:10px 12px;border-radius:12px;background:#3b2a07;border:1px solid #f5c542;color:#fff;font-size:12px;text-align:center}#offline-bar[hidden]{display:none}

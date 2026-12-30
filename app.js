@@ -91,6 +91,7 @@ function avatarHtml(c = {}, blue = false) {
 }
 
 async function api(path, body = {}) {
+  if (navigator.onLine === false) throw new Error("You’re offline. Connect to the internet and try again.");
   if (!currentUser) throw new Error("You must be signed in.");
   const token = await currentUser.getIdToken();
   const res = await fetch(path, {

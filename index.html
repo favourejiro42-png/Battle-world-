@@ -63,5 +63,11 @@ if(s&&!s.classList.contains('hidden')&&l.textContent.indexOf('LOADING')===0)bwEr
   <div class="modal-layer hidden" id="modal-layer"><div class="sheet" id="modal"></div></div>
 
   <script type="module" src="./app.js"></script>
+  <div id="offline-bar" hidden>You’re offline. Saved characters can still be viewed. Battles, uploads and saving need internet.</div>
+  <script>
+    (function(){var b=document.getElementById('offline-bar');function u(){b.hidden=navigator.onLine;}
+    addEventListener('online',u);addEventListener('offline',u);u();
+    if('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(console.warn);})();
+  </script>
 </body>
 </html>

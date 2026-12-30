@@ -1,12 +1,28 @@
-const CACHE = "battle-world-shell-v2";
-const CORE = ["/","/index.html","/style.css","/app.js","/config.js","/manifest.json","/icon-192.png","/icon-512.png","/hero.jpg"];
-self.addEventListener("install", event => event.waitUntil(caches.open(CACHE).then(cache=>cache.addAll(CORE)).then(()=>self.skipWaiting())));
-self.addEventListener("activate", event => event.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim())));
-self.addEventListener("fetch", event => {
-  const url = new URL(event.request.url);
-  if (event.request.method !== "GET" || url.origin !== self.location.origin || url.pathname.startsWith("/api/")) return;
-  event.respondWith(fetch(event.request).then(response => {
-    if (response.ok) { const copy=response.clone(); caches.open(CACHE).then(cache=>cache.put(event.request,copy)); }
-    return response;
-  }).catch(()=>caches.match(event.request).then(cached=>cached || caches.match("/index.html"))));
+// Offline fallback: newest files when online, saved copies when not.
+const CACHE = "battle-world-v1";
+const SHELL = ["./", "./index.html", "./styles.css", "./app.js", "./firebase.js", "./assets/icon.jpg", "./assets/splash.jpg"];
+const HOSTS = [self.location.host, "www.gstatic.com", "fonts.googleapis.com", "fonts.gstatic.com", "cdnjs.cloudflare.com"];
+
+self.addEventListener("install", e => {
+  e.waitUntil(caches.open(CACHE).then(c => Promise.allSettled(SHELL.map(u => c.add(u)))).then(() => self.skipWaiting()));
+});
+self.addEventListener("activate", e => e.waitUntil(self.clients.claim()));
+
+self.addEventListener("fetch", e => {
+  const url = new URL(e.request.url);
+  if (e.request.method !== "GET" || !HOSTS.includes(url.host) || url.pathname.startsWith("/api/")) return;
+  e.respondWith((async () => {
+    const cache = await caches.open(CACHE);
+    const network = fetch(e.request).then(res => {
+      if (res.ok) cache.put(e.request, res.clone());
+      return res;
+    });
+    const saved = await cache.match(e.request);
+    if (!saved) {
+      return network.catch(async () => (e.request.mode === "navigate" && await cache.match("./index.html")) || Response.error());
+    }
+    // Weak signal: don't wait more than 4 seconds when a saved copy exists.
+    const slow = new Promise(done => setTimeout(() => done(saved), 4000));
+    return Promise.race([network.catch(() => saved), slow]);
+  })());
 });
