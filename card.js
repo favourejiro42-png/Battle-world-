@@ -10,10 +10,9 @@ function grade(stats) {
 
 export function cameoCard(c, id, esc) {
   const [rank, tier] = grade(c.stats);
-  return `<div class="cameo-wrap"><div class="cameo">
+  return `<div class="cameo-wrap"><div class="cameo" data-accent>
     <div class="cm-art">${c.imageUrl ? `<img src="${esc(c.imageUrl)}" alt="">` : `<b>${esc((c.name || "?")[0])}</b>`}</div>
     <div class="cm-logo">BATTLE<br>WORLD</div><div class="cm-rarity">👑<br>${esc(c.rarity || "Mortal")}</div>
-    <div class="cm-motto">POWER<br>BEYOND<br>LIMITS</div>
     <div class="cm-grade"><small>RANK</small><b>${rank}</b></div>
     <div class="cm-body">
       <div class="cm-name">${esc(c.name || "Unnamed")}</div>
@@ -25,3 +24,33 @@ export function cameoCard(c, id, esc) {
       <div class="cm-db">BATTLE WORLD • CHARACTER DATABASE</div>
     </div></div></div>`;
 }
+
+export function miniCard(c, id, esc) {
+  const [rank] = grade(c.stats);
+  return `<div class="mini" data-accent data-id="${esc(id || "")}">
+    <div class="mini-art">${c.imageUrl ? `<img src="${esc(c.imageUrl)}" alt="">` : `<b>${esc((c.name || "?")[0])}</b>`}<span>${rank}</span></div>
+    <div class="mini-name">${esc(c.name || "Unnamed")}</div>
+    ${STATS.map(([k, label, icon]) => `<div class="mini-stat" title="${label}">${icon}<i><u style="width:${c.stats?.[k] || 0}%"></u></i><b>${c.stats?.[k] || "–"}</b></div>`).join("")}
+  </div>`;
+}
+
+// Tint each card with the strongest colour in its own picture.
+function accentOf(img) {
+  const c = document.createElement("canvas"); c.width = c.height = 32;
+  const x = c.getContext("2d"); x.drawImage(img, 0, 0, 32, 32);
+  const d = x.getImageData(0, 0, 32, 32).data, bins = Array.from({ length: 24 }, () => [0, 0]);
+  for (let i = 0; i < d.length; i += 4) {
+    const [r, g, b] = [d[i], d[i + 1], d[i + 2]], max = Math.max(r, g, b), n = max - Math.min(r, g, b);
+    if (n < 20) continue;
+    const h = ((max === r ? (g - b) / n : max === g ? 2 + (b - r) / n : 4 + (r - g) / n) * 60 + 360) % 360;
+    const w = (n / max) * n, bin = bins[Math.floor(h / 15)];
+    bin[0] += w; bin[1] += h * w;
+  }
+  const [w, sum] = bins.sort((a, b) => b[0] - a[0])[0];
+  return w ? `hsl(${Math.round(sum / w)} 75% 55%)` : "hsl(220 12% 62%)";
+}
+document.addEventListener("load", e => {
+  const card = e.target.tagName === "IMG" && e.target.closest("[data-accent]");
+  if (!card) return;
+  try { card.style.setProperty("--accent", accentOf(e.target)); } catch { /* cross-site image: keep default */ }
+}, true);

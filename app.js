@@ -1,5 +1,6 @@
+import { liveRoyale } from "./live-royale.js";
 import { createRoyale } from "./royale.js";
-import { cameoCard } from "./card.js";
+import { cameoCard, miniCard } from "./card.js";
 import { auth, db } from "./firebase.js";
 import {
   onAuthStateChanged, createUserWithEmailAndPassword, signInWithEmailAndPassword,
@@ -306,7 +307,7 @@ function vaultView() {
 }
 
 function vaultCard(c) {
-  return `<div class="vcard"><div class="v-art">${avatarHtml(c)}</div><div class="v-body"><h4>${escapeHtml(c.name || "Unnamed")}</h4><div class="univ">${escapeHtml(c.universe || "Unknown universe")}${c.rarity ? ` · ${escapeHtml(c.rarity)}` : ""}</div>
+  return `<div class="vcard">${miniCard(c, c.id, escapeHtml)}<div class="v-body"><h4>${escapeHtml(c.name || "Unnamed")}</h4><div class="univ">${escapeHtml(c.universe || "Unknown universe")}${c.rarity ? ` · ${escapeHtml(c.rarity)}` : ""}</div>
   <div class="v-actions"><button class="btn ghost small" data-character="${c.id}">VIEW</button><button class="btn primary small" data-manage="${c.id}">MANAGE</button></div></div></div>`;
 }
 
@@ -415,7 +416,7 @@ function liveView() {
     <button class="tab" id="tab-friends">Friends</button>
   </div>
   <button class="btn gold block" id="create-room">⚡ CREATE LIVE BATTLE</button>
-  <div class="card" style="margin-top:14px"><div class="form-field"><label>ROOM NAME (OPTIONAL)</label><input id="room-name" placeholder="The cosmic showdown"></div></div>
+  <div class="card" style="margin-top:14px"><div class="form-field"><label>ROOM NAME (OPTIONAL)</label><input id="room-name" placeholder="Leave empty for a unique name"></div></div>
   <div class="section-head"><h2>Active Live Battles</h2><span class="link" id="refresh-rooms">REFRESH ↻</span></div>
   <div id="room-list"><p class="status-line">Loading rooms…</p></div>
   <div class="card"><p class="eyebrow">📡 JOIN WITH BATTLE CODE</p><div class="code-row"><input id="join-code" placeholder="e.g. BW-4K7Q"><button class="btn primary" id="join-room">JOIN</button></div><p class="muted" style="margin-top:8px">Enter the private code shared by the host.</p></div>`;
@@ -557,10 +558,10 @@ function bindCreateForm() {
       const img = new Image();
       img.onload = () => {
         const canvas = document.createElement("canvas");
-        const scale = Math.min(1, 720 / Math.max(img.width, img.height));
+        const scale = Math.min(1, 1080 / Math.max(img.width, img.height));
         canvas.width = img.width * scale; canvas.height = img.height * scale;
         canvas.getContext("2d").drawImage(img, 0, 0, canvas.width, canvas.height);
-        pickedImage = canvas.toDataURL("image/jpeg", 0.8);
+        pickedImage = canvas.toDataURL("image/jpeg", 0.85);
         $("#image-preview").style.display = "block";
         $("#image-preview-img").src = pickedImage;
       };
@@ -910,7 +911,7 @@ async function saveExtractedCharacter(i) {
 /* ---------------- live rooms + battle ---------------- */
 
 async function createRoom() {
-  const name = $("#room-name").value.trim() || "Untitled battle";
+  const name = $("#room-name").value.trim() || "";
   const btn = $("#create-room");
   btn.disabled = true; btn.textContent = "OPENING ROOM…";
   try {
@@ -1097,9 +1098,10 @@ function renderRoomLobby() {
   const requestCards = requests.map(([uid, name]) => `<div class="card glow-purple"><p><b>${escapeHtml(name)}</b> wants to join.</p><div style="display:flex;gap:10px"><button class="btn gold block" data-accept="${escapeHtml(uid)}">ACCEPT</button><button class="btn ghost block" data-decline="${escapeHtml(uid)}">DECLINE</button></div></div>`).join("");
 
   const cards = [["host", roomData.hostCard, roomData.hostCharacterId], ["guest", roomData.guestCard, roomData.guestCharacterId]]
-    .map(([, card, id]) => card ? cameoCard(card, id, escapeHtml) : "<div></div>").join("");
+    .map(([, card, id]) => card ? miniCard(card, id, escapeHtml) : "<div></div>").join("");
 
   root.innerHTML = `${requestCards}
+  <div class="card" style="display:flex;justify-content:space-between;align-items:center;gap:10px"><h3 style="margin:0;overflow-wrap:anywhere">${escapeHtml(roomData.name || "Battle room")}</h3>${isHost ? '<button class="btn ghost small" id="rename-room">RENAME</button>' : ""}</div>
   <div class="card glow-purple" style="display:flex;justify-content:space-between;align-items:center">
     <div><p class="eyebrow">ROOM CODE — SHARE WITH OPPONENT</p><b style="font:900 18px Orbitron;color:var(--gold);letter-spacing:2px;user-select:all">${escapeHtml(roomData.code || "")}</b></div>
     <div style="display:flex;flex-direction:column;gap:8px"><button class="btn ghost small" id="copy-code">COPY</button><button class="btn ghost small" id="share-code">SHARE</button></div>
@@ -1143,6 +1145,15 @@ function renderRoomLobby() {
     else toast("Press and hold the code to copy it.");
   };
   $("#copy-code").onclick = copy;
+  if ($("#rename-room")) $("#rename-room").onclick = () => {
+    modal(`<h3>Rename room</h3><div class="form-field"><input id="new-room-name" maxlength="40"></div><button class="btn gold block" id="save-room-name">SAVE NAME</button><button class="btn ghost block" id="cancel-rename">CANCEL</button>`);
+    $("#new-room-name").value = roomData.name || "";
+    $("#cancel-rename").onclick = closeModal;
+    $("#save-room-name").onclick = async () => {
+      try { await api("/api/rooms/patch", { roomId: currentRoomId, action: "rename", name: $("#new-room-name").value }); closeModal(); toast("Room renamed."); }
+      catch (e) { toast(e.message); }
+    };
+  };
   $("#share-code").onclick = async () => {
     if (!navigator.share) return copy();
     try { await navigator.share({ text: `Join my Battle World room: ${roomData.code}` }); } catch {}
@@ -1157,6 +1168,7 @@ function renderRoomLobby() {
   const startBtn = $("#start-battle");
   if (startBtn) startBtn.onclick = startBattle;
   subscribeChat();
+  liveRoyale({ root, room: roomData, roomId: currentRoomId, uid: currentUser.uid, characters, api, esc: escapeHtml, toast });
 }
 
 function subscribeChat() {
@@ -1214,11 +1226,11 @@ function renderBattleCinematic() {
   root.innerHTML = `<div class="card glow-purple">
     <p class="eyebrow" style="text-align:center">LIVE AI BATTLE · ${escapeHtml(env).toUpperCase()}</p>
     <div class="battle-head">
-      <div class="fighter-card">${avatarHtml(host.character || { name: "H" })}<h4>${escapeHtml(host.character?.name || "Host")}</h4><small class="univ">${escapeHtml(host.character?.universe || "")}</small><div class="hp-bar"><i style="width:100%"></i></div></div>
+      <div class="fighter-card">${avatarHtml(roomData?.hostCard || host.character || { name: "H" })}<h4>${escapeHtml(host.character?.name || "Host")}</h4><small class="univ">${escapeHtml(host.character?.universe || "")}</small><div class="hp-bar"><i style="width:100%"></i></div></div>
       <div class="vs-mid">VS</div>
-      <div class="fighter-card blue">${avatarHtml(guest.character || { name: "G" }, true)}<h4>${escapeHtml(guest.character?.name || "Guest")}</h4><small class="univ">${escapeHtml(guest.character?.universe || "")}</small><div class="hp-bar"><i style="width:100%"></i></div></div>
+      <div class="fighter-card blue">${avatarHtml(roomData?.guestCard || guest.character || { name: "G" }, true)}<h4>${escapeHtml(guest.character?.name || "Guest")}</h4><small class="univ">${escapeHtml(guest.character?.universe || "")}</small><div class="hp-bar"><i style="width:100%"></i></div></div>
     </div>
-    <div class="room-cards">${roomData?.hostCard ? cameoCard(roomData.hostCard, roomData.hostCharacterId, escapeHtml) : ""}${roomData?.guestCard ? cameoCard(roomData.guestCard, roomData.guestCharacterId, escapeHtml) : ""}</div>
+    <div class="room-cards">${roomData?.hostCard ? miniCard(roomData.hostCard, roomData.hostCharacterId, escapeHtml) : ""}${roomData?.guestCard ? miniCard(roomData.guestCard, roomData.guestCharacterId, escapeHtml) : ""}</div>
     <div class="progress-track"><i id="battle-progress"></i></div>
     <div class="timeline" id="battle-timeline">${events.map((ev, i) => `<div class="event-card" data-event-index="${i}"><div class="ep">${String(i + 1).padStart(2, "0")} · ${escapeHtml(ev.phase)}</div><p>${escapeHtml(ev.text)}</p></div>`).join("")}</div>
     <div id="verdict-slot"></div>
@@ -1317,9 +1329,13 @@ async function fillGlobalRanks() {
   }
 }
 document.addEventListener("click", e => {
-  const card = e.target.closest(".room-cards .cameo-wrap");
-  if (!card) return;
-  modal(card.outerHTML + '<button class="btn ghost block" id="close-card">CLOSE</button>');
+  const mini = e.target.closest(".mini");
+  if (!mini) return;
+  const id = mini.dataset.id;
+  const c = id && id === roomData?.hostCharacterId ? roomData.hostCard : id && id === roomData?.guestCharacterId ? roomData.guestCard : characters.find(x => x.id === id);
+  if (!c) return;
+  modal(cameoCard(c, id, escapeHtml) + '<button class="btn ghost block" id="close-card">CLOSE</button>');
+  fillGlobalRanks();
   $("#close-card").onclick = closeModal;
 });
 
@@ -1461,11 +1477,11 @@ function phoneNotify(title, body) {
 /* ---------------- character pictures ---------------- */
 async function shrinkImage(file) {
   const img = await createImageBitmap(file);
-  const scale = Math.min(1, 240 / Math.max(img.width, img.height));
+  const scale = Math.min(1, 900 / Math.max(img.width, img.height));
   const canvas = document.createElement("canvas");
   canvas.width = img.width * scale; canvas.height = img.height * scale;
   canvas.getContext("2d").drawImage(img, 0, 0, canvas.width, canvas.height);
-  return canvas.toDataURL("image/jpeg", 0.82);
+  return canvas.toDataURL("image/jpeg", 0.85);
 }
 function photoField(parent, current, onPick) {
   const label = document.createElement("label");
