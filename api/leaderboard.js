@@ -1,6 +1,6 @@
-import { requireUser, sendError } from "./_lib/auth.js";
-import { getDb } from "./_lib/admin.js";
-import { INITIAL_RATING } from "./_lib/elo.js";
+import { requireUser, sendError } from "../server/_lib/auth.js";
+import { getDb } from "../server/_lib/admin.js";
+import { INITIAL_RATING } from "../server/_lib/elo.js";
 
 /**
  * GET /api/leaderboard?limit=25&afterRating=<n>&after=<uid>

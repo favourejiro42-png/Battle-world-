@@ -1,7 +1,7 @@
-import { requireUser, sendError } from "./_lib/auth.js";
-import { enforceRateLimit } from "./_lib/ratelimit.js";
-import { callGroq } from "./_lib/groq.js";
-import { getDb } from "./_lib/admin.js";
+import { requireUser, sendError } from "../server/_lib/auth.js";
+import { enforceRateLimit } from "../server/_lib/ratelimit.js";
+import { callGroq } from "../server/_lib/groq.js";
+import { getDb } from "../server/_lib/admin.js";
 
 /**
  * Protected Groq AI endpoint.
