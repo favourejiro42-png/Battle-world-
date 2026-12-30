@@ -1,3 +1,4 @@
+import { liveRoyale } from "./live-royale.js";
 import { createRoyale } from "./royale.js";
 import { cameoCard, miniCard } from "./card.js";
 import { auth, db } from "./firebase.js";
@@ -1167,6 +1168,7 @@ function renderRoomLobby() {
   const startBtn = $("#start-battle");
   if (startBtn) startBtn.onclick = startBattle;
   subscribeChat();
+  liveRoyale({ root, room: roomData, roomId: currentRoomId, uid: currentUser.uid, characters, api, esc: escapeHtml, toast });
 }
 
 function subscribeChat() {
