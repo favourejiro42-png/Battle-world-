@@ -1,4 +1,5 @@
 import { createRoyale } from "./royale.js";
+import { cameoCard } from "./card.js";
 import { auth, db } from "./firebase.js";
 import {
   onAuthStateChanged, createUserWithEmailAndPassword, signInWithEmailAndPassword,
@@ -6,7 +7,7 @@ import {
 } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js";
 import {
   collection, addDoc, getDocs, query, where, orderBy, limit, serverTimestamp,
-  doc, getDoc, setDoc, updateDoc, deleteDoc, onSnapshot
+  getCountFromServer, doc, getDoc, setDoc, updateDoc, deleteDoc, onSnapshot
 } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js";
 
 const $ = (s, r = document) => r.querySelector(s);
@@ -31,6 +32,9 @@ let battleData = null;
 let roomUnsub = null;
 let battleUnsub = null;
 let chatUnsub = null;
+let lobbyUnsub = null;
+let requestUnsub = null;
+let hostWatchUnsub = null;
 let battleClock = null;
 let finalizeCalled = false;
 let finalizeResult = null;
@@ -58,6 +62,7 @@ function go(name, replace = false) {
     navStack = navStack.slice(-8);
   }
   if (name !== "room") leaveRoomSubscriptions();
+  if (name !== "live" && lobbyUnsub) { lobbyUnsub(); lobbyUnsub = null; }
   document.querySelectorAll(".nav-btn").forEach(b => b.classList.toggle("active", b.dataset.nav === name));
   $("#back-btn").style.visibility = MAIN_PAGES.has(name) ? "hidden" : "visible";
   $("#back-btn").style.display = name === "home" ? "none" : "";
@@ -177,6 +182,7 @@ function showApp() {
   $("#splash").classList.add("hidden");
   $("#app").classList.remove("hidden", "signed-out");
   go("home");
+  restoreRoom();
 }
 
 /* ---------------- data loading ---------------- */
@@ -551,10 +557,10 @@ function bindCreateForm() {
       const img = new Image();
       img.onload = () => {
         const canvas = document.createElement("canvas");
-        const scale = Math.min(1, 240 / Math.max(img.width, img.height));
+        const scale = Math.min(1, 720 / Math.max(img.width, img.height));
         canvas.width = img.width * scale; canvas.height = img.height * scale;
         canvas.getContext("2d").drawImage(img, 0, 0, canvas.width, canvas.height);
-        pickedImage = canvas.toDataURL("image/jpeg", 0.82);
+        pickedImage = canvas.toDataURL("image/jpeg", 0.8);
         $("#image-preview").style.display = "block";
         $("#image-preview-img").src = pickedImage;
       };
@@ -587,11 +593,12 @@ async function saveCharacter(e) {
     createdAt: serverTimestamp()
   };
   try {
-    await addDoc(collection(db, "characters"), data);
+    const created = await addDoc(collection(db, "characters"), data);
     pickedImage = null;
     await loadCharacters();
-    toast("Character saved to your vault.");
+    toast("Character saved. Working out combat stats…");
     go("vault");
+    ensureStats(created.id);
   } catch (err) { toast(err.message || "Could not save character."); }
 }
 
@@ -600,6 +607,7 @@ function showCharacter(id) {
   if (!c) return;
   modal(`<div class="sheet-head"><div><p class="eyebrow">CHARACTER DOSSIER</p><h2>${escapeHtml(c.name)}</h2></div><button class="icon-btn" id="close-detail">✕</button></div>
   <div class="char-detail">
+  ${cameoCard(c, c.id, escapeHtml)}
   <div style="display:flex;gap:14px;align-items:center">${avatarHtml(c, true)}<div><span class="chip">${escapeHtml(c.universe || "Unknown universe")}</span> <span class="chip blue">${escapeHtml(c.rarity || c.role || "Fighter")}</span></div></div>
   <h3>Biography</h3><p>${escapeHtml(c.description || "No biography supplied.")}</p>
   <h3>Abilities</h3><p>${escapeHtml((c.abilities || []).join(", ") || "Not specified")}</p>
@@ -607,6 +615,10 @@ function showCharacter(id) {
   <h3>Weaknesses</h3><p>${escapeHtml(c.weaknesses || "Not documented. Unknown does not mean none.")}</p>
   <h3>Source</h3><p>${escapeHtml(c.source || "Not supplied")}</p></div>
   <div class="sheet-actions"><button class="btn ghost" id="analyze-this">◉ ANALYZE</button><button class="btn primary" id="edit-character">EDIT</button><button class="btn danger" id="delete-character">DELETE</button></div>`);
+  fillGlobalRanks();
+  if (!c.statsAuto) ensureStats(id).then(done => {
+    if (done && $("#modal .cameo-wrap") && $("#modal h2")?.textContent === c.name) showCharacter(id);
+  });
   $("#close-detail").onclick = closeModal;
   $("#edit-character").onclick = () => editCharacter(c);
   $("#delete-character").onclick = () => deleteCharacter(c);
@@ -637,12 +649,12 @@ function editCharacter(c) {
       description: f.get("description").trim(),
       abilities: f.get("abilities").split(",").map(x => x.trim()).filter(Boolean),
       feats: f.get("feats").trim(), weaknesses: f.get("weaknesses").trim(),
-      source: f.get("source").trim(), updatedAt: serverTimestamp()
+      source: f.get("source").trim(), stats: null, statsAuto: false, updatedAt: serverTimestamp()
     };
     if (newImage) update.imageUrl = newImage;
     try {
       await updateDoc(doc(db, "characters", c.id), update);
-      await loadCharacters(); closeModal(); toast("Character updated."); go("vault");
+      await loadCharacters(); closeModal(); toast("Character updated."); go("vault"); ensureStats(c.id);
     } catch (err) { toast(err.message || "Could not update character."); }
   };
 }
@@ -903,9 +915,9 @@ async function createRoom() {
   btn.disabled = true; btn.textContent = "OPENING ROOM…";
   try {
     const data = await api("/api/rooms/create", { name });
-    currentRoomId = data.room.id;
+    stopRequest();
+    enterRoom(data.room.id, true);
     toast(`Room created: ${data.room.code}`);
-    go("room");
   } catch (e) { toast(e.message); }
   finally { btn.disabled = false; btn.textContent = "⚡ CREATE LIVE BATTLE"; }
 }
@@ -917,29 +929,127 @@ async function joinRoom() {
   btn.disabled = true; btn.textContent = "JOINING…";
   try {
     const data = await api("/api/rooms/join", { code });
-    currentRoomId = data.room.id;
+    stopRequest();
     toast(data.rejoined ? "Reconnected to your room." : "Room joined.");
-    go("room");
+    enterRoom(data.room.id, data.room.hostId === currentUser.uid);
   } catch (e) { toast(e.message); }
   finally { btn.disabled = false; btn.textContent = "JOIN"; }
 }
 
-async function loadRooms() {
+/* Open rooms update live. Old abandoned rooms (over 2 hours) are hidden. */
+const ROOM_MAX_AGE = 2 * 60 * 60 * 1000;
+let openRooms = [];
+let pendingRoomId = null;
+
+function loadRooms() {
+  if (lobbyUnsub) lobbyUnsub();
+  lobbyUnsub = onSnapshot(query(collection(db, "rooms"), where("status", "==", "waiting"), limit(100)), snap => {
+    openRooms = snap.docs.map(d => ({ id: d.id, ...d.data() }))
+      .filter(r => !r.guestId && Date.now() - (r.createdAt?.toMillis?.() ?? Date.now()) < ROOM_MAX_AGE)
+      .sort((a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0));
+    renderRoomList();
+  }, () => { const t = $("#room-list"); if (t) t.innerHTML = '<p class="status-line">Room list unavailable. Tap refresh.</p>'; });
+}
+
+function renderRoomList() {
   const target = $("#room-list");
   if (!target) return;
+  const mine = savedRoomId();
+  const back = mine ? '<button class="btn primary block" id="return-room">RETURN TO MY ROOM</button>' : "";
+  const others = openRooms.filter(r => r.hostId !== currentUser.uid);
+  target.innerHTML = back + (others.map(r => `<div class="room-item"><div class="avatar sm">${escapeHtml((r.hostName || "H")[0])}</div><div class="meta"><b>${escapeHtml(r.name || "Battle room")}</b><small>${escapeHtml(r.hostName || "Host")}</small></div>${
+    pendingRoomId === r.id ? '<button class="btn ghost small" data-cancel="1">WAITING… ✕</button>' : `<button class="btn ghost small" data-request="${escapeHtml(r.id)}">JOIN</button>`}</div>`).join("")
+    || '<p class="status-line">No open rooms right now. Create one to start the fight.</p>');
+  if ($("#return-room")) $("#return-room").onclick = () => enterRoom(mine);
+  target.querySelectorAll("[data-request]").forEach(b => b.onclick = () => requestJoin(b.dataset.request));
+  target.querySelectorAll("[data-cancel]").forEach(b => b.onclick = cancelRequest);
+}
+
+function stopRequest() {
+  if (requestUnsub) requestUnsub();
+  requestUnsub = null; pendingRoomId = null;
+}
+
+async function cancelRequest() {
+  const roomId = pendingRoomId;
+  stopRequest(); renderRoomList();
+  if (roomId) { try { await api("/api/rooms/patch", { roomId, action: "cancel" }); } catch (e) { toast(e.message); } }
+}
+
+async function requestJoin(roomId) {
+  if (pendingRoomId) await cancelRequest();
+  pendingRoomId = roomId; renderRoomList();
   try {
-    const snap = await getDocs(query(collection(db, "rooms"), where("status", "==", "waiting"), limit(20)));
-    target.innerHTML = snap.empty
-      ? '<p class="status-line">No open rooms right now. Create one to start the fight.</p>'
-      : snap.docs.map(d => {
-          const r = d.data();
-          return `<div class="room-item"><div class="avatar sm">${escapeHtml((r.hostName || "H")[0])}</div><div class="meta"><b>${escapeHtml(r.name || "Battle room")}</b><small>${escapeHtml(r.code || "")} · ${escapeHtml(r.hostName || "Host")}</small></div><button class="btn ghost small" data-room-join="${escapeHtml(r.code)}">JOIN</button></div>`;
-        }).join("");
-    target.querySelectorAll("[data-room-join]").forEach(b => b.onclick = async () => {
-      $("#join-code").value = b.dataset.roomJoin;
-      await joinRoom();
-    });
-  } catch (e) { target.innerHTML = '<p class="status-line">Room directory unavailable. Check sign-in and rules.</p>'; }
+    await api("/api/rooms/join", { roomId });
+    if (pendingRoomId !== roomId) return;
+    toast("Request sent. Waiting for the host.");
+    const ended = message => { stopRequest(); toast(message); renderRoomList(); };
+    requestUnsub = onSnapshot(doc(db, "rooms", roomId), { includeMetadataChanges: true }, snap => {
+      if (snap.metadata.fromCache) return;
+      const r = snap.data();
+      if (r?.guestId === currentUser.uid) { stopRequest(); toast("The host accepted you!"); enterRoom(roomId); }
+      else if (!r || r.status !== "waiting" || !r.requests?.[currentUser.uid]) ended("The host declined or closed the room.");
+    }, () => ended("That room is no longer open."));
+  } catch (e) { stopRequest(); toast(e.message); renderRoomList(); }
+}
+
+/* The current room is remembered so switching apps or reloading does not lose it. */
+const roomKey = () => `bw-room-${currentUser?.uid}`;
+function savedRoomId() { try { return localStorage.getItem(roomKey()); } catch { return currentRoomId; } }
+function forgetRoom() {
+  try { localStorage.removeItem(roomKey()); } catch {}
+  if (hostWatchUnsub) hostWatchUnsub();
+  hostWatchUnsub = null; currentRoomId = null;
+}
+function enterRoom(roomId) {
+  stopRequest();
+  currentRoomId = roomId;
+  try { localStorage.setItem(roomKey(), roomId); } catch {}
+  watchRequests(roomId);
+  go("room");
+}
+/* Tells the host about join requests even while on another page. */
+function watchRequests(roomId) {
+  if (hostWatchUnsub) hostWatchUnsub();
+  let seen = new Set();
+  hostWatchUnsub = onSnapshot(doc(db, "rooms", roomId), snap => {
+    const r = snap.data();
+    if (!r || r.hostId !== currentUser?.uid) return;
+    const ids = Object.keys(r.requests || {});
+    const fresh = ids.find(id => !seen.has(id));
+    seen = new Set(ids);
+    if (!fresh || r.guestId) return;
+    const message = `${r.requests[fresh]} wants to join your room.`;
+    phoneNotify("Battle World", message);
+    if (activePage !== "room") toast(`${message} Open Live to answer.`);
+  }, () => {});
+}
+async function restoreRoom() {
+  const id = savedRoomId();
+  if (!id) return;
+  try {
+    const r = (await getDoc(doc(db, "rooms", id))).data();
+    const inRoom = r && (r.hostId === currentUser.uid || r.guestId === currentUser.uid);
+    if (inRoom && r.status !== "closed" && r.status !== "completed") enterRoom(id);
+    else forgetRoom();
+  } catch (e) { console.warn("Room restore:", e); }
+}
+
+async function leaveRoom() {
+  const roomId = currentRoomId;
+  try { await api("/api/rooms/patch", { roomId, action: "leave" }); }
+  catch (e) { toast(e.message); return; }
+  forgetRoom(); go("live");
+}
+
+async function copyText(text) {
+  try { await navigator.clipboard.writeText(text); return true; } catch {}
+  const box = document.createElement("textarea");
+  box.value = text; document.body.append(box); box.select();
+  let ok = false;
+  try { ok = document.execCommand("copy"); } catch {}
+  box.remove();
+  return ok;
 }
 
 function leaveRoomSubscriptions() {
@@ -960,12 +1070,13 @@ function bindRoomPage() {
       if (!snap.exists()) { $("#room-stage-root").innerHTML = `<div class="empty-state"><h3>Room not found</h3><button class="btn primary" data-goto="live">BACK TO LOBBY</button></div>`; return; }
       const before = roomData;
       roomData = snap.data();
+      if (roomData.status === "closed") { forgetRoom(); toast("The host closed the room."); go("live"); return; }
       const host = roomData.hostId === currentUser.uid;
       if (before && host && !before.guestId && roomData.guestId) phoneNotify("Battle World", `${roomData.guestName || "A challenger"} joined your room.`);
       if (before && !host && !before.battleId && roomData.battleId) phoneNotify("Battle World", "Your battle has started.");
       if (roomData.battleId) { currentBattleId = roomData.battleId; subscribeBattle(roomData.battleId); }
       else renderRoomLobby();
-    }, () => {});
+    }, () => { forgetRoom(); toast("You are no longer in that room."); go("live"); });
   } else if (roomData) {
     if (roomData.battleId) { currentBattleId = roomData.battleId; subscribeBattle(roomData.battleId); }
     else renderRoomLobby();
@@ -981,18 +1092,26 @@ function renderRoomLobby() {
   const readyChip = ready => ready ? '<span class="chip green">READY</span>' : '<span class="chip">NOT READY</span>';
   const startDisabled = roomData.status !== "ready";
 
-  root.innerHTML = `
+  const draft = $("#chat-input")?.value || "";
+  const requests = isHost && !roomData.guestId ? Object.entries(roomData.requests || {}) : [];
+  const requestCards = requests.map(([uid, name]) => `<div class="card glow-purple"><p><b>${escapeHtml(name)}</b> wants to join.</p><div style="display:flex;gap:10px"><button class="btn gold block" data-accept="${escapeHtml(uid)}">ACCEPT</button><button class="btn ghost block" data-decline="${escapeHtml(uid)}">DECLINE</button></div></div>`).join("");
+
+  const cards = [["host", roomData.hostCard, roomData.hostCharacterId], ["guest", roomData.guestCard, roomData.guestCharacterId]]
+    .map(([, card, id]) => card ? cameoCard(card, id, escapeHtml) : "<div></div>").join("");
+
+  root.innerHTML = `${requestCards}
   <div class="card glow-purple" style="display:flex;justify-content:space-between;align-items:center">
-    <div><p class="eyebrow">ROOM CODE — SHARE WITH OPPONENT</p><b style="font:900 18px Orbitron;color:var(--gold);letter-spacing:2px">${escapeHtml(roomData.code || "")}</b></div>
-    <button class="btn ghost small" id="copy-code">COPY</button>
+    <div><p class="eyebrow">ROOM CODE — SHARE WITH OPPONENT</p><b style="font:900 18px Orbitron;color:var(--gold);letter-spacing:2px;user-select:all">${escapeHtml(roomData.code || "")}</b></div>
+    <div style="display:flex;flex-direction:column;gap:8px"><button class="btn ghost small" id="copy-code">COPY</button><button class="btn ghost small" id="share-code">SHARE</button></div>
   </div>
+  <div class="room-cards">${cards}</div>
   <div class="room-two">
     <div class="room-player">
       <p class="role">👑 HOST · ${escapeHtml(roomData.hostName || "Host")}</p>
       ${avatarHtml({ name: roomData.hostCharacterName || "H" })}
       <h4 style="font:800 13px Orbitron;margin:6px 0 2px">${escapeHtml(roomData.hostCharacterName || "No character")}</h4>
       <small class="muted">${escapeHtml(roomData.hostCharacterUniverse || "")}</small><br>${readyChip(roomData.hostReady)}
-      ${isHost ? `<select id="my-character" style="margin-top:10px"><option value="">Select your character</option>${characters.map(c => `<option value="${c.id}" ${c.id === myCharId ? "selected" : ""}>${escapeHtml(c.name)}</option>`).join("")}</select><button class="btn ghost small block" id="my-ready" style="margin-top:8px">${roomData.hostReady ? "MARK NOT READY" : "MARK READY"}</button>` : '<p class="muted" style="margin-top:10px">Waiting for host.</p>'}
+      ${isHost ? `<select id="my-character" style="margin-top:10px"><option value="">Choose fighter</option>${characters.map(c => `<option value="${c.id}" ${c.id === myCharId ? "selected" : ""}>${escapeHtml(c.name)}</option>`).join("")}</select><button class="btn ghost small block" id="my-ready" style="margin-top:8px">${roomData.hostReady ? "MARK NOT READY" : "MARK READY"}</button>` : '<p class="muted" style="margin-top:10px">Waiting for host.</p>'}
     </div>
     <div class="vs-mid">VS</div>
     <div class="room-player guest">
@@ -1000,21 +1119,36 @@ function renderRoomLobby() {
       ${avatarHtml({ name: roomData.guestCharacterName || "G" }, true)}
       <h4 style="font:800 13px Orbitron;margin:6px 0 2px">${escapeHtml(roomData.guestCharacterName || (roomData.guestId ? "No character" : "Awaiting join"))}</h4>
       <small class="muted">${escapeHtml(roomData.guestCharacterUniverse || "")}</small><br>${readyChip(roomData.guestReady)}
-      ${!isHost ? `<select id="my-character" style="margin-top:10px"><option value="">Select your character</option>${characters.map(c => `<option value="${c.id}" ${c.id === myCharId ? "selected" : ""}>${escapeHtml(c.name)}</option>`).join("")}</select><button class="btn ghost small block" id="my-ready" style="margin-top:8px">${roomData.guestReady ? "MARK NOT READY" : "MARK READY"}</button>` : '<p class="muted" style="margin-top:10px">Waiting for guest.</p>'}
+      ${!isHost ? `<select id="my-character" style="margin-top:10px"><option value="">Choose fighter</option>${characters.map(c => `<option value="${c.id}" ${c.id === myCharId ? "selected" : ""}>${escapeHtml(c.name)}</option>`).join("")}</select><button class="btn ghost small block" id="my-ready" style="margin-top:8px">${roomData.guestReady ? "MARK NOT READY" : "MARK READY"}</button>` : '<p class="muted" style="margin-top:10px">Waiting for guest.</p>'}
     </div>
   </div>
-  <div class="setting-row"><span class="s-ico">⚔️</span><div class="s-label"><small>Mode</small><span>Ranked</span></div><div class="setting-row"><span class="s-ico">🏟️</span><div class="s-label"><small>Arena</small><span>Cosmic Arena</span></div><div class="setting-row"><span class="s-ico">⏱️</span><div class="s-label"><small>Rounds</small><span>1 Fight</span></div></div>
+  <div class="setting-row"><span class="s-ico">⚔️</span><div class="s-label"><small>Mode</small><span>Ranked</span></div></div><div class="setting-row"><span class="s-ico">🏟️</span><div class="s-label"><small>Arena</small><span>Cosmic Arena</span></div></div><div class="setting-row"><span class="s-ico">⏱️</span><div class="s-label"><small>Rounds</small><span>1 Fight</span></div></div>
   <div class="card chat-panel"><p class="eyebrow">💬 LIVE CHAT</p><div class="chat-msgs" id="chat-msgs"></div><div class="chat-row"><input id="chat-input" placeholder="Type a message…"><button class="btn primary" id="chat-send">➤</button></div></div>
   <div style="display:flex;gap:10px">
     ${isHost ? `<button class="btn gold block" id="start-battle" ${startDisabled ? "disabled" : ""}>⚔ START BATTLE</button>` : '<p class="status-line">The host starts when both fighters are ready.</p>'}
-    <button class="btn ghost block" data-goto="live">LEAVE ROOM</button>
+    <button class="btn ghost block" id="leave-room">${isHost ? "CLOSE ROOM" : "LEAVE ROOM"}</button>
   </div>
   ${startDisabled && isHost ? '<p class="status-line">Both players must select a character and mark READY.</p>' : ""}`;
 
-  root.querySelector("[data-goto]").onclick = () => go("live");
-  $("#copy-code").onclick = async () => { try { await navigator.clipboard.writeText(roomData.code); toast("Room code copied."); } catch { toast(roomData.code); } };
+  $("#chat-input").value = draft;
+  fillGlobalRanks();
+  $("#leave-room").onclick = leaveRoom;
+  const answer = (action, guestId) => async () => { try { await api("/api/rooms/patch", { roomId: currentRoomId, action, guestId }); } catch (e) { toast(e.message); } };
+  root.querySelectorAll("[data-accept]").forEach(x => x.onclick = answer("accept", x.dataset.accept));
+  root.querySelectorAll("[data-decline]").forEach(x => x.onclick = answer("decline", x.dataset.decline));
+  const copy = async () => {
+    const ok = await copyText(roomData.code);
+    const b = $("#copy-code");
+    if (ok && b) { b.textContent = "COPIED ✓"; setTimeout(() => b.textContent = "COPY", 3000); }
+    else toast("Press and hold the code to copy it.");
+  };
+  $("#copy-code").onclick = copy;
+  $("#share-code").onclick = async () => {
+    if (!navigator.share) return copy();
+    try { await navigator.share({ text: `Join my Battle World room: ${roomData.code}` }); } catch {}
+  };
   const sel = $("#my-character");
-  if (sel) sel.onchange = async () => { try { await api("/api/rooms/patch", { roomId: currentRoomId, action: "select", characterId: sel.value }); toast("Character selected. Mark ready when set."); } catch (e) { toast(e.message); } };
+  if (sel) sel.onchange = async () => { try { await ensureStats(sel.value); await api("/api/rooms/patch", { roomId: currentRoomId, action: "select", characterId: sel.value }); toast("Character selected. Mark ready when set."); } catch (e) { toast(e.message); } };
   const readyBtn = $("#my-ready");
   if (readyBtn) readyBtn.onclick = async () => {
     const next = isHost ? !roomData.hostReady : !roomData.guestReady;
@@ -1084,12 +1218,14 @@ function renderBattleCinematic() {
       <div class="vs-mid">VS</div>
       <div class="fighter-card blue">${avatarHtml(guest.character || { name: "G" }, true)}<h4>${escapeHtml(guest.character?.name || "Guest")}</h4><small class="univ">${escapeHtml(guest.character?.universe || "")}</small><div class="hp-bar"><i style="width:100%"></i></div></div>
     </div>
+    <div class="room-cards">${roomData?.hostCard ? cameoCard(roomData.hostCard, roomData.hostCharacterId, escapeHtml) : ""}${roomData?.guestCard ? cameoCard(roomData.guestCard, roomData.guestCharacterId, escapeHtml) : ""}</div>
     <div class="progress-track"><i id="battle-progress"></i></div>
     <div class="timeline" id="battle-timeline">${events.map((ev, i) => `<div class="event-card" data-event-index="${i}"><div class="ep">${String(i + 1).padStart(2, "0")} · ${escapeHtml(ev.phase)}</div><p>${escapeHtml(ev.text)}</p></div>`).join("")}</div>
     <div id="verdict-slot"></div>
     <button class="btn ghost block" data-goto="live" style="margin-top:12px">RETURN TO LOBBY</button>
   </div>`;
   root.querySelector("[data-goto]").onclick = () => go("live");
+  fillGlobalRanks();
   if (battleClock) clearInterval(battleClock);
   battleClock = setInterval(updateBattleClock, 700);
   updateBattleClock();
@@ -1156,6 +1292,36 @@ async function finalizeBattle() {
     toast(e.message);
   }
 }
+
+/* Stats are judged by the AI from the character's own profile. */
+const statJobs = new Map();
+function ensureStats(id) {
+  const c = characters.find(x => x.id === id);
+  if (!c || c.statsAuto) return Promise.resolve(false);
+  if (!statJobs.has(id)) statJobs.set(id, api("/api/groq", { task: "stats", payload: { characterId: id } })
+    .then(r => { Object.assign(characters.find(x => x.id === id) || {}, { stats: r.stats, statsAuto: true }); return true; })
+    .catch(e => { toast(`Stats not ready: ${e.message}`); return false; })
+    .finally(() => statJobs.delete(id)));
+  return statJobs.get(id);
+}
+
+/* Global rank = place by verified battle wins. */
+async function fillGlobalRanks() {
+  for (const el of document.querySelectorAll("[data-global]")) {
+    try {
+      const wins = (await getDoc(doc(db, "characterRankings", el.dataset.global))).data()?.wins;
+      if (!wins) continue;
+      const above = await getCountFromServer(query(collection(db, "characterRankings"), where("wins", ">", wins)));
+      el.textContent = `#${String(above.data().count + 1).padStart(3, "0")}`;
+    } catch (e) { console.warn("Global rank:", e); }
+  }
+}
+document.addEventListener("click", e => {
+  const card = e.target.closest(".room-cards .cameo-wrap");
+  if (!card) return;
+  modal(card.outerHTML + '<button class="btn ghost block" id="close-card">CLOSE</button>');
+  $("#close-card").onclick = closeModal;
+});
 
 /* ---------------- rankings ---------------- */
 
@@ -1338,6 +1504,10 @@ function boot() {
       showApp();
     } else {
       leaveRoomSubscriptions();
+      stopRequest();
+      if (lobbyUnsub) lobbyUnsub();
+      if (hostWatchUnsub) hostWatchUnsub();
+      lobbyUnsub = hostWatchUnsub = null; currentRoomId = null;
       closeModal();
       $("#splash").classList.add("hidden");
       $("#app").classList.remove("hidden");
