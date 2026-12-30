@@ -1,5 +1,5 @@
 import { requireUser, sendError } from "../_lib/auth.js";
-import { getDb, serverTimestamp } from "../_lib/admin.js";
+import { getDb, serverTimestamp, deleteField } from "../_lib/admin.js";
 import { publicRoom } from "../_lib/rooms.js";
 
 /**
@@ -18,7 +18,7 @@ export default async function handler(req, res) {
     const user = await requireUser(req);
     const db = getDb();
     const { roomId, action } = req.body || {};
-    if (!roomId || !["select", "ready"].includes(action)) {
+    if (!roomId || !["select", "ready", "accept", "decline", "cancel", "leave"].includes(action)) {
       return res.status(400).json({ error: "Invalid room action." });
     }
 
@@ -26,6 +26,41 @@ export default async function handler(req, res) {
     const snap = await roomRef.get();
     if (!snap.exists) return res.status(404).json({ error: "Room not found." });
     const room = snap.data();
+
+    if (["accept", "decline", "cancel", "leave"].includes(action)) {
+      await db.runTransaction(async (t) => {
+        const data = (await t.get(roomRef)).data();
+        const fail = (message, status) => { throw Object.assign(new Error(message), { status }); };
+        const host = data.hostId === user.uid;
+        const open = ["waiting", "joined", "ready"].includes(data.status);
+        const update = { updatedAt: serverTimestamp() };
+
+        if (action === "cancel") {
+          update[`requests.${user.uid}`] = deleteField();
+        } else if (action === "leave") {
+          if (!host && data.guestId !== user.uid) fail("You are not in this room.", 403);
+          if (!open) return; // A started battle stays as it is.
+          if (host) update.status = "closed";
+          else Object.assign(update, {
+            guestId: null, guestName: null, guestCharacterId: null, guestCharacterName: "",
+            guestCharacterUniverse: "", guestCard: null, guestReady: false, hostReady: false, status: "waiting",
+          });
+        } else {
+          if (!host) fail("Only the host can answer requests.", 403);
+          const guestId = String(req.body?.guestId || "");
+          const name = data.requests?.[guestId];
+          if (!name) fail("That request was cancelled.", 409);
+          if (action === "decline") update[`requests.${guestId}`] = deleteField();
+          else {
+            if (data.guestId || data.status !== "waiting") fail("This room is not open.", 409);
+            Object.assign(update, { guestId, guestName: name, status: "joined", requests: {} });
+          }
+        }
+        t.update(roomRef, update);
+      });
+      return res.status(200).json({ ok: true });
+    }
+    if (room.status === "closed") return res.status(409).json({ error: "This room is closed." });
 
     const isHost = room.hostId === user.uid;
     const isGuest = room.guestId === user.uid;
@@ -38,6 +73,7 @@ export default async function handler(req, res) {
 
     let selectedName = "";
     let selectedUniverse = "";
+    let selectedCard = null;
 
     if (action === "select") {
       const characterId = String(req.body?.characterId || "");
@@ -51,6 +87,10 @@ export default async function handler(req, res) {
       if (!character.name) return res.status(400).json({ error: "The selected character profile is incomplete." });
       selectedName = character.name || "";
       selectedUniverse = character.universe || "";
+      // Public card details only, so the opponent can see the Cameo Card.
+      selectedCard = Object.fromEntries(["name", "universe", "role", "rarity", "description", "imageUrl", "stats"]
+        .map((k) => [k, character[k] ?? null]));
+      selectedCard.description = String(selectedCard.description || "").slice(0, 220);
     }
 
     await db.runTransaction(async (t) => {
@@ -70,11 +110,13 @@ export default async function handler(req, res) {
           hostCharacterId = characterId;
           hostReady = false;
           update.hostCharacterName = selectedName;
+          update.hostCard = selectedCard;
           update.hostCharacterUniverse = selectedUniverse;
         } else {
           guestCharacterId = characterId;
           guestReady = false;
           update.guestCharacterName = selectedName;
+          update.guestCard = selectedCard;
           update.guestCharacterUniverse = selectedUniverse;
         }
         update.hostCharacterId = hostCharacterId;

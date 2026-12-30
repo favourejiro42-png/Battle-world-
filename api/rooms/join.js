@@ -1,7 +1,7 @@
 import { requireUser, sendError } from "../_lib/auth.js";
 import { enforceRateLimit } from "../_lib/ratelimit.js";
 import { getDb, serverTimestamp } from "../_lib/admin.js";
-import { publicRoom, findRoomByCode } from "../_lib/rooms.js";
+import { publicRoom, findRoomByCode, displayName } from "../_lib/rooms.js";
 
 export default async function handler(req, res) {
   if (req.method !== "POST") {
@@ -13,11 +13,30 @@ export default async function handler(req, res) {
     await enforceRateLimit(user.uid, "roomJoin");
 
     const rawCode = String(req.body?.code || "").trim().toUpperCase();
-    if (!/^BW-[A-Z0-9]{4}$/.test(rawCode)) {
+    const requestRoomId = String(req.body?.roomId || "");
+    if (!requestRoomId && !/^BW-[A-Z0-9]{4}$/.test(rawCode)) {
       return res.status(400).json({ error: "Enter a valid room code such as BW-4K7Q." });
     }
 
     const db = getDb();
+    if (requestRoomId) {
+      // Join from the room list: ask the host first.
+      const ref = db.collection("rooms").doc(requestRoomId);
+      await db.runTransaction(async (t) => {
+        const snap = await t.get(ref);
+        const room = snap.data();
+        if (!room || room.status !== "waiting" || room.guestId) {
+          throw Object.assign(new Error("That room is no longer open."), { status: 409 });
+        }
+        if (room.hostId === user.uid) throw Object.assign(new Error("That is your own room."), { status: 400 });
+        if (Object.keys(room.requests || {}).length >= 5 && !room.requests[user.uid]) {
+          throw Object.assign(new Error("Too many people are waiting for that room."), { status: 409 });
+        }
+        t.update(ref, { [`requests.${user.uid}`]: displayName(user, "Challenger"), updatedAt: serverTimestamp() });
+      });
+      return res.status(202).json({ requested: true });
+    }
+
     const existing = await findRoomByCode(db, rawCode);
     if (!existing) {
       return res.status(404).json({ error: "No waiting room found for that code." });
@@ -39,13 +58,14 @@ export default async function handler(req, res) {
       if (room.guestId) {
         throw Object.assign(new Error("This room already has two players."), { status: 409 });
       }
-      if (room.status === "battle_active" || room.status === "completed") {
+      if (["battle_active", "completed", "closed"].includes(room.status)) {
         throw Object.assign(new Error("This battle has already started or finished."), { status: 409 });
       }
 
       t.update(roomRef, {
         guestId: user.uid,
-        guestName: user.name || user.email || "Guest",
+        guestName: displayName(user, "Guest"),
+        requests: {},
         status: "joined",
         joinedAt: serverTimestamp(),
         updatedAt: serverTimestamp(),

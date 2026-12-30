@@ -1,7 +1,7 @@
 import { requireUser, sendError } from "../_lib/auth.js";
 import { enforceRateLimit } from "../_lib/ratelimit.js";
 import { getDb, serverTimestamp } from "../_lib/admin.js";
-import { generateRoomCode, publicRoom, findRoomByCode } from "../_lib/rooms.js";
+import { generateRoomCode, publicRoom, findRoomByCode, displayName } from "../_lib/rooms.js";
 
 export default async function handler(req, res) {
   if (req.method !== "POST") {
@@ -22,11 +22,17 @@ export default async function handler(req, res) {
       code = generateRoomCode();
     }
 
+    // One open room per host: close any earlier one.
+    const old = await db.collection("rooms").where("hostId", "==", user.uid).get();
+    await Promise.all(old.docs
+      .filter((d) => ["waiting", "joined", "ready"].includes(d.data().status))
+      .map((d) => d.ref.update({ status: "closed", updatedAt: serverTimestamp() })));
+
     const ref = await db.collection("rooms").add({
       code,
       name,
       hostId: user.uid,
-      hostName: user.name || user.email || "Host",
+      hostName: displayName(user, "Host"),
       guestId: null,
       guestName: null,
       hostCharacterId: null,
