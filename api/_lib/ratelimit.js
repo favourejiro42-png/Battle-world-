@@ -9,7 +9,7 @@ import { getDb, serverTimestamp } from "./admin.js";
 const WINDOW_MS = 60 * 60 * 1000;
 
 export const RATE_LIMITS = {
-  ai: 12, // Groq-backed analysis / extraction / versus calls
+  ai: 30, // Groq-backed analysis / extraction / versus calls
   roomCreate: 8, // battle room creation
   roomJoin: 20, // room joining attempts
   battleStart: 8, // authoritative battle generation
