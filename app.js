@@ -1,3 +1,4 @@
+import { optionsHtml, readOptions } from "./match-options.js";
 import { liveRoyale } from "./live-royale.js";
 import { createRoyale } from "./royale.js";
 import { cameoCard, miniCard } from "./card.js";
@@ -283,6 +284,7 @@ function versusView() {
     <ul class="check-list" id="analysis-checks"><li>Select two characters to begin</li></ul>
     <div class="estimate" style="margin-top:10px"><span class="muted">Estimated Result</span><b id="estimate-chip">—</b></div>
   </div>
+  <div class="card" id="vs-opts">${optionsHtml({}, ["distance", "mindset", "winBy", "powers"])}</div>
   <button class="btn gold block" id="run-battle">⚔ START BATTLE</button>`;
 }
 
@@ -688,7 +690,7 @@ async function runBattle() {
       task: "battle",
       payload: {
         characterA: { ...a, imageUrl: undefined }, characterB: { ...b, imageUrl: undefined },
-        conditions: { environment: $("#environment").value, knowledge: $("#knowledge").value, preparation: $("#prep").value }
+        conditions: { environment: $("#environment").value, knowledge: $("#knowledge").value, preparation: $("#prep").value, ...readOptions($("#vs-opts")) }
       }
     });
     for (const key of ["verdict", "report"]) result[key] = String(result[key] || "").replace(/Character A\b/g, () => a.name).replace(/Character B\b/g, () => b.name);
@@ -701,7 +703,7 @@ async function runBattle() {
         ownerId: currentUser.uid, characterAId: a.id, characterBId: b.id,
         characterAName: a.name, characterBName: b.name,
         verdict: verdictLabel, report: result.report || "",
-        conditions: { environment: $("#environment").value, knowledge: $("#knowledge").value, preparation: $("#prep").value },
+        conditions: { environment: $("#environment").value, knowledge: $("#knowledge").value, preparation: $("#prep").value, ...readOptions($("#vs-opts")) },
         createdAt: serverTimestamp()
       });
       await loadAiHistory();
@@ -1124,7 +1126,7 @@ function renderRoomLobby() {
       ${!isHost ? `<select id="my-character" style="margin-top:10px"><option value="">Choose fighter</option>${characters.map(c => `<option value="${c.id}" ${c.id === myCharId ? "selected" : ""}>${escapeHtml(c.name)}</option>`).join("")}</select><button class="btn ghost small block" id="my-ready" style="margin-top:8px">${roomData.guestReady ? "MARK NOT READY" : "MARK READY"}</button>` : '<p class="muted" style="margin-top:10px">Waiting for guest.</p>'}
     </div>
   </div>
-  <div class="setting-row"><span class="s-ico">⚔️</span><div class="s-label"><small>Mode</small><span>Ranked</span></div></div><div class="setting-row"><span class="s-ico">🏟️</span><div class="s-label"><small>Arena</small><span>Cosmic Arena</span></div></div><div class="setting-row"><span class="s-ico">⏱️</span><div class="s-label"><small>Rounds</small><span>1 Fight</span></div></div>
+  <div class="card" id="room-opts"><p class="eyebrow">MATCH OPTIONS ${isHost ? "" : "(HOST CHOOSES)"}</p>${optionsHtml(roomData.settings, undefined, !isHost)}</div>
   <div class="card chat-panel"><p class="eyebrow">💬 LIVE CHAT</p><div class="chat-msgs" id="chat-msgs"></div><div class="chat-row"><input id="chat-input" placeholder="Type a message…"><button class="btn primary" id="chat-send">➤</button></div></div>
   <div style="display:flex;gap:10px">
     ${isHost ? `<button class="btn gold block" id="start-battle" ${startDisabled ? "disabled" : ""}>⚔ START BATTLE</button>` : '<p class="status-line">The host starts when both fighters are ready.</p>'}
@@ -1138,6 +1140,10 @@ function renderRoomLobby() {
   const answer = (action, guestId) => async () => { try { await api("/api/rooms/patch", { roomId: currentRoomId, action, guestId }); } catch (e) { toast(e.message); } };
   root.querySelectorAll("[data-accept]").forEach(x => x.onclick = answer("accept", x.dataset.accept));
   root.querySelectorAll("[data-decline]").forEach(x => x.onclick = answer("decline", x.dataset.decline));
+  root.querySelectorAll("#room-opts select").forEach(x => x.onchange = async () => {
+    try { await api("/api/rooms/patch", { roomId: currentRoomId, action: "settings", settings: readOptions($("#room-opts")) }); }
+    catch (e) { toast(e.message); }
+  });
   const copy = async () => {
     const ok = await copyText(roomData.code);
     const b = $("#copy-code");
@@ -1200,7 +1206,7 @@ async function startBattle() {
   const btn = $("#start-battle");
   btn.disabled = true; btn.textContent = "GENERATING TIMELINE…";
   try {
-    const data = await api("/api/battles/start", { roomId: currentRoomId, conditions: { environment: "Cosmic Arena" } });
+    const data = await api("/api/battles/start", { roomId: currentRoomId, });
     currentBattleId = data.battleId;
     battleData = data.battle;
     toast("Battle timeline generated. Both devices are synced.");
@@ -1221,7 +1227,7 @@ function renderBattleCinematic() {
   const root = $("#room-stage-root");
   if (!root || !battleData) return;
   const host = battleData.host || {}, guest = battleData.guest || {};
-  const env = battleData.conditions?.environment || "Cosmic Arena";
+  const env = battleData.conditions?.arena || battleData.conditions?.environment || "Cosmic Arena";
   const events = battleData.events || [];
   root.innerHTML = `<div class="card glow-purple">
     <p class="eyebrow" style="text-align:center">LIVE AI BATTLE · ${escapeHtml(env).toUpperCase()}</p>
