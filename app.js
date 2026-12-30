@@ -1,3 +1,4 @@
+import { createRoyale } from "./royale.js";
 import { auth, db } from "./firebase.js";
 import {
   onAuthStateChanged, createUserWithEmailAndPassword, signInWithEmailAndPassword,
@@ -210,9 +211,14 @@ async function loadMyRanking() {
 
 /* ---------------- page rendering ---------------- */
 
+const royale = createRoyale({
+  roster: () => characters, api: (p, b) => api(p, b), esc: v => escapeHtml(v), avatar: c => avatarHtml(c), toast: m => toast(m), tidy: t => tidy(t),
+  refresh: () => { if (activePage === "royale") render(); }, userId: () => currentUser?.uid
+});
+const royaleBanner = `<button type="button" class="ry-banner" data-go="royale"><b>👑 BATTLE ROYALE</b><span>5 vs 5. Last team standing.</span></button>`;
 function render() {
   const views = {
-    home: homeView, versus: versusView, vault: vaultView, create: createView, extract: extractView,
+    home: () => royaleBanner + homeView(), versus: () => royaleBanner + versusView(), royale: () => royale.view(), vault: vaultView, create: createView, extract: extractView,
     analysis: analysisView, simulation: simulationView, live: liveView, room: roomShellView,
     rankings: rankingsView, profile: profileView, settings: settingsView
   };
@@ -475,6 +481,7 @@ function settingsView() {
 /* ---------------- page binding ---------------- */
 
 function bindPage() {
+  if (activePage === "royale") royale.bind();
   document.querySelectorAll("[data-go]").forEach(b => b.addEventListener("click", () => go(b.dataset.go)));
   document.querySelectorAll("[data-goto]").forEach(b => b.addEventListener("click", () => go(b.dataset.goto)));
   document.querySelectorAll("[data-character]").forEach(b => b.addEventListener("click", () => showCharacter(b.dataset.character)));
