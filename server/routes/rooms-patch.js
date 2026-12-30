@@ -1,3 +1,4 @@
+import { MATCH_OPTIONS } from "../../match-options.js";
 import { requireUser, sendError } from "../_lib/auth.js";
 import { getDb, serverTimestamp, deleteField } from "../_lib/admin.js";
 import { publicRoom, claimRoomName } from "../_lib/rooms.js";
@@ -18,7 +19,7 @@ export default async function handler(req, res) {
     const user = await requireUser(req);
     const db = getDb();
     const { roomId, action } = req.body || {};
-    if (!roomId || !["select", "ready", "accept", "decline", "cancel", "leave", "rename"].includes(action)) {
+    if (!roomId || !["select", "ready", "accept", "decline", "cancel", "leave", "rename", "settings"].includes(action)) {
       return res.status(400).json({ error: "Invalid room action." });
     }
 
@@ -26,6 +27,17 @@ export default async function handler(req, res) {
     const snap = await roomRef.get();
     if (!snap.exists) return res.status(404).json({ error: "Room not found." });
     const room = snap.data();
+
+    if (action === "settings") {
+      if (room.hostId !== user.uid) return res.status(403).json({ error: "Only the owner can change match options." });
+      if (room.battleId) return res.status(409).json({ error: "The battle has already started." });
+      const settings = Object.fromEntries(Object.entries(MATCH_OPTIONS)
+        .map(([key, [, list]]) => [key, list.includes(req.body.settings?.[key]) ? req.body.settings[key] : list[0]]));
+      // Changed rules mean both players must ready up again.
+      await roomRef.update({ settings, hostReady: false, guestReady: false,
+        status: room.status === "ready" ? "joined" : room.status, updatedAt: serverTimestamp() });
+      return res.status(200).json({ ok: true });
+    }
 
     if (action === "rename") {
       if (room.hostId !== user.uid) return res.status(403).json({ error: "Only the owner can rename this room." });

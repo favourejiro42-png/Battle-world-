@@ -18,6 +18,7 @@ const INSTRUCTIONS = {
     "Never invent abilities, feats, or statistics. Explicitly state what cannot be concluded.",
   battle:
     "Compare the two fictional characters fairly under the supplied conditions using ONLY supplied dossiers. " +
+    "Treat every supplied condition as a binding rule and show how it changes the fight. Think through each fighter's win condition and best counter before deciding, and give each move a response. " +
     "Return strict JSON: { \"verdict\": \"Character A wins\" | \"Character B wins\" | \"Draw\" | \"Inconclusive\", " +
     "\"report\": \"Markdown report\", \"reasoning\": [], \"uncertainties\": [] }. " +
     "Evaluate demonstrated feats, abilities, limitations, speed, durability, strategy, experience and adaptability. " +

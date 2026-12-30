@@ -64,13 +64,14 @@ export default async function handler(req, res) {
       });
       const pair = ["host", "guest"].map((s) => r[s].find((f) => f.id === r.active[s]));
       let result;
+      const settings = (await ref.get()).data()?.settings || {};
       try {
         const dossiers = await Promise.all(pair.map(async (f) => {
           const c = (await db.collection("characters").doc(f.charId).get()).data() || {};
           return Object.fromEntries(["name", "universe", "role", "description", "abilities", "feats", "weaknesses", "stats"]
             .map((k) => [k, c[k] ?? ""]));
         }));
-        result = await callGroq(PROMPT, JSON.stringify({ A: dossiers[0], B: dossiers[1] }).slice(0, 29000), { maxTokens: 2500 });
+        result = await callGroq(PROMPT, JSON.stringify({ conditions: settings, A: dossiers[0], B: dossiers[1] }).slice(0, 29000), { maxTokens: 2500 });
       } catch (err) {
         await change((now) => ({ ...live(now), busy: 0 }));
         throw err;

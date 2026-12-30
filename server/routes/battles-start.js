@@ -19,6 +19,7 @@ const PHASES = [
   { key: "verdict", title: "Final Verdict & Aftermath", delaySeconds: 146 },
 ];
 
+const CONDITION_RULE = " Treat every supplied condition as a binding rule and show how it changes the fight. Think through each fighter's win condition and best counter before deciding, and give each move a response. ";
 const SYSTEM_PROMPT =
   "You are the Battle World referee AI for a synchronized two-player cinematic battle. " +
   "You receive two fictional character dossiers and battle conditions. Use ONLY supplied evidence; never invent feats, powers or statistics. " +
@@ -90,11 +91,11 @@ export default async function handler(req, res) {
       return res.status(400).json({ error: "Both characters need a name before battle." });
     }
 
-    const conditions = req.body?.conditions || { environment: "Neutral battlefield" };
+    const conditions = room.settings || { arena: "Cosmic Arena" };
 
     // Authoritative generation: one AI call, one timeline.
     const ai = await callGroq(
-      SYSTEM_PROMPT,
+      SYSTEM_PROMPT + CONDITION_RULE,
       {
         host: dossier(hostChar),
         guest: dossier(guestChar),
