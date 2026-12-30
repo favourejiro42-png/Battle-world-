@@ -1,7 +1,7 @@
-import { requireUser, sendError } from "../_lib/auth.js";
-import { enforceRateLimit } from "../_lib/ratelimit.js";
-import { getDb, serverTimestamp } from "../_lib/admin.js";
-import { publicRoom, findRoomByCode, displayName } from "../_lib/rooms.js";
+import { requireUser, sendError } from "../../server/_lib/auth.js";
+import { enforceRateLimit } from "../../server/_lib/ratelimit.js";
+import { getDb, serverTimestamp } from "../../server/_lib/admin.js";
+import { publicRoom, findRoomByCode, displayName } from "../../server/_lib/rooms.js";
 
 export default async function handler(req, res) {
   if (req.method !== "POST") {
