@@ -1,7 +1,7 @@
 import { requireUser, sendError } from "../_lib/auth.js";
 import { enforceRateLimit } from "../_lib/ratelimit.js";
 import { getDb, serverTimestamp } from "../_lib/admin.js";
-import { generateRoomCode, publicRoom, findRoomByCode, displayName } from "../_lib/rooms.js";
+import { generateRoomCode, publicRoom, findRoomByCode, displayName, claimRoomName } from "../_lib/rooms.js";
 
 export default async function handler(req, res) {
   if (req.method !== "POST") {
@@ -13,7 +13,8 @@ export default async function handler(req, res) {
     await enforceRateLimit(user.uid, "roomCreate");
 
     const db = getDb();
-    const name = String(req.body?.name || "Untitled battle room").slice(0, 60);
+    const name = await claimRoomName(db, String(req.body?.name || "").trim().slice(0, 40));
+    if (!name) return res.status(409).json({ error: "That room name is taken. Try another." });
 
     let code = generateRoomCode();
     for (let attempt = 0; attempt < 5; attempt++) {

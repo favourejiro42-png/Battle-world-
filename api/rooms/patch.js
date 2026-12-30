@@ -1,6 +1,6 @@
 import { requireUser, sendError } from "../_lib/auth.js";
 import { getDb, serverTimestamp, deleteField } from "../_lib/admin.js";
-import { publicRoom } from "../_lib/rooms.js";
+import { publicRoom, claimRoomName } from "../_lib/rooms.js";
 
 /**
  * Room state mutations allowed for participants:
@@ -18,7 +18,7 @@ export default async function handler(req, res) {
     const user = await requireUser(req);
     const db = getDb();
     const { roomId, action } = req.body || {};
-    if (!roomId || !["select", "ready", "accept", "decline", "cancel", "leave"].includes(action)) {
+    if (!roomId || !["select", "ready", "accept", "decline", "cancel", "leave", "rename"].includes(action)) {
       return res.status(400).json({ error: "Invalid room action." });
     }
 
@@ -26,6 +26,17 @@ export default async function handler(req, res) {
     const snap = await roomRef.get();
     if (!snap.exists) return res.status(404).json({ error: "Room not found." });
     const room = snap.data();
+
+    if (action === "rename") {
+      if (room.hostId !== user.uid) return res.status(403).json({ error: "Only the owner can rename this room." });
+      const wanted = String(req.body?.name || "").trim().slice(0, 40);
+      if (!wanted) return res.status(400).json({ error: "Enter a room name." });
+      if (wanted === room.name) return res.status(200).json({ ok: true });
+      const name = await claimRoomName(db, wanted);
+      if (!name) return res.status(409).json({ error: "That room name is taken. Try another." });
+      await roomRef.update({ name, updatedAt: serverTimestamp() });
+      return res.status(200).json({ ok: true });
+    }
 
     if (["accept", "decline", "cancel", "leave"].includes(action)) {
       await db.runTransaction(async (t) => {
