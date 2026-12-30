@@ -16,7 +16,7 @@ separate devices, and compete on a server-computed **Elo leaderboard**.
 | Client data | Firebase Authentication + Cloud Firestore web SDK 13 |
 | Parsing | PDF.js 3.11 (selectable PDF text), Mammoth.js 1.6 (DOCX), native TXT/HTML parsing |
 | AI | Groq `openai/gpt-oss-120b`, called only from secure serverless functions |
-| Backend | Vercel Node.js functions (`api/`) with Firebase Admin SDK, ID-token verification, transactions, rate limiting |
+| Backend | Vercel Node.js functions (`api/`) with shared server modules outside `api/` (`server/_lib/`), Firebase Admin SDK, ID-token verification, transactions and rate limiting |
 | Competitive logic | Server-side Elo (start 1000, K=32), idempotent finalized-battle records |
 | Android wrapper | FreeWebToApp owns push notifications; no OneSignal / duplicate push SDK |
 
@@ -43,12 +43,12 @@ api/rooms/join.js           Guest joins by code; safe rejoin for existing partic
 api/rooms/patch.js          Participant character selection + readiness (ownership verified)
 api/battles/start.js        Host starts: validates characters, generates ONE shared timeline
 api/battles/finalize.js     Idempotent settlement: Elo, verifiedBattles, aggregates
-api/_lib/admin.js           Admin SDK initialisation from FIREBASE_SERVICE_ACCOUNT
-api/_lib/auth.js            Bearer Firebase ID-token verification
-api/_lib/ratelimit.js       Per-user sliding-window rate limits in _rateLimits
-api/_lib/elo.js             Pure Elo engine (unit tested)
-api/_lib/groq.js            Shared Groq client; secrets never reach the browser
-api/_lib/rooms.js           Shared room helpers and public room shape
+server/_lib/admin.js           Admin SDK initialisation from FIREBASE_SERVICE_ACCOUNT
+server/_lib/auth.js            Bearer Firebase ID-token verification
+server/_lib/ratelimit.js       Per-user sliding-window rate limits in _rateLimits
+server/_lib/elo.js             Pure Elo engine (unit tested)
+server/_lib/groq.js            Shared Groq client; secrets never reach the browser
+server/_lib/rooms.js           Shared room helpers and public room shape
 scripts/test-elo.mjs        Elo unit test (node scripts/test-elo.mjs)
 ```
 
