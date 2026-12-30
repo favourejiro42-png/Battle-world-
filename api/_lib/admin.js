@@ -39,4 +39,5 @@ export function getDb() {
 }
 
 export const serverTimestamp = () => admin.firestore.FieldValue.serverTimestamp();
+export const deleteField = () => admin.firestore.FieldValue.delete();
 export const increment = (n = 1) => admin.firestore.FieldValue.increment(n);

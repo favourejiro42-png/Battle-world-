@@ -21,6 +21,11 @@ export async function findRoomByCode(db, code) {
   return { id: doc.id, ...doc.data() };
 }
 
+// Never show a full email address to other players.
+export function displayName(user, fallback) {
+  return String(user.name || user.email?.split("@")[0] || fallback).slice(0, 40);
+}
+
 export function publicRoom(room) {
   return {
     id: room.id,
