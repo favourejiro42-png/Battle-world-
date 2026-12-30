@@ -47,3 +47,22 @@ export function publicRoom(room) {
 
 export const roomServerTimestamp = serverTimestamp;
 export { getDb };
+
+const FIRST = ["Crimson", "Shadow", "Cosmic", "Iron", "Neon", "Frozen", "Golden", "Phantom"];
+const SECOND = ["Nebula", "Colosseum", "Citadel", "Rift", "Crater", "Temple", "Forge", "Eclipse"];
+const pick = (list) => list[Math.floor(Math.random() * list.length)];
+
+// Reserves a room name (ignoring case and spacing). Returns null if it is taken.
+export async function claimRoomName(db, wanted) {
+  for (let attempt = 0; attempt < (wanted ? 1 : 8); attempt++) {
+    const name = wanted || `${pick(FIRST)} ${pick(SECOND)} ${100 + Math.floor(Math.random() * 900)}`;
+    const key = encodeURIComponent(name.toLowerCase().replace(/\s+/g, " ")).replace(/\./g, "%2E");
+    try {
+      await db.collection("roomNames").doc(`n_${key}`).create({ name });
+      return name;
+    } catch (err) {
+      if (err.code !== 6) throw err; // 6 = already exists
+    }
+  }
+  return null;
+}
