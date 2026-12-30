@@ -1,5 +1,5 @@
 // Unit tests for the pure Elo engine. Run: node scripts/test-elo.mjs
-import { expectedScore, computeElo, INITIAL_RATING, K_FACTOR } from "../api/_lib/elo.js";
+import { expectedScore, computeElo, INITIAL_RATING, K_FACTOR } from "../server/_lib/elo.js";
 
 let failures = 0;
 function assert(cond, msg) {
