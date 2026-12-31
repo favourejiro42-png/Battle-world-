@@ -1,5 +1,5 @@
 export const MATCH_OPTIONS = {
-  arena: ["🏟️ Arena", ["Cosmic Arena", "Ruined city", "Dense forest", "Volcano", "Deep space", "Underwater", "Frozen wasteland", "Small cage"]],
+  arena: ["🏟️ Arena", ["Volcano", "Frozen citadel", "Celestial ruins", "Void realm", "Neon city"]],
   distance: ["📏 Starting distance", ["10 metres", "Face to face", "100 metres", "Hidden from each other"]],
   preparation: ["🧰 Preparation", ["None", "1 hour each", "1 week each"]],
   knowledge: ["🧠 Knowledge", ["Neither knows the other", "Both know each other", "Only reputations"]],

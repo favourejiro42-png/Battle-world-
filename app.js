@@ -2,7 +2,7 @@ import { arenaClash } from "./arena.js";
 import { optionsHtml, readOptions } from "./match-options.js";
 import { liveRoyale } from "./live-royale.js";
 import { createRoyale } from "./royale.js";
-import { cameoCard, miniCard } from "./card.js";
+import { cameoCard, miniCard, classify } from "./card.js";
 import { auth, db } from "./firebase.js";
 import {
   onAuthStateChanged, createUserWithEmailAndPassword, signInWithEmailAndPassword,
@@ -310,7 +310,7 @@ function vaultView() {
 }
 
 function vaultCard(c) {
-  return `<div class="vcard">${miniCard(c, c.id, escapeHtml)}<div class="v-body"><h4>${escapeHtml(c.name || "Unnamed")}</h4><div class="univ">${escapeHtml(c.universe || "Unknown universe")}${c.rarity ? ` · ${escapeHtml(c.rarity)}` : ""}</div>
+  return `<div class="vcard">${miniCard(c, c.id, escapeHtml)}<div class="v-body"><h4>${escapeHtml(c.name || "Unnamed")}</h4><div class="univ">${escapeHtml(c.universe || "Unknown universe")} · ${classify(c)}</div>
   <div class="v-actions"><button class="btn ghost small" data-character="${c.id}">VIEW</button><button class="btn primary small" data-manage="${c.id}">MANAGE</button></div></div></div>`;
 }
 
@@ -1253,7 +1253,7 @@ function renderBattleCinematic() {
   updateBattleClock();
   if (battleData.finalizedAt || finalizeResult) {
     const slot = $("#verdict-slot");
-    if (slot) { slot.dataset.filled = "1"; renderVerdict(); }
+    if (slot) { slot.dataset.filled = "1"; arenaFinish(); renderVerdict(); }
   }
 }
 
@@ -1278,9 +1278,22 @@ function updateBattleClock() {
   const slot = $("#verdict-slot");
   if (slot && unlocked >= events.length && events.length > 0 && !slot.dataset.filled) {
     slot.dataset.filled = "1";
+    arenaFinish();
     renderVerdict();
     if (!finalizeCalled) { finalizeCalled = true; finalizeBattle(); }
   }
+}
+
+// The arena clash plays once per battle, as the timeline finishes.
+let clashed = null;
+function arenaFinish() {
+  const events = battleData.events || [], last = Math.max(0, ...events.map(e => e.delaySeconds || 0));
+  const h = roomData?.hostCard, g = roomData?.guestCard;
+  if (clashed === currentBattleId || !h || !g || Date.now() - startedMs() > (last + 60) * 1000) return;
+  clashed = currentBattleId;
+  const v = battleData.verdict;
+  arenaClash([h, g].map(c => miniCard(c, "", escapeHtml)), [h.name, g.name],
+    Promise.resolve({ verdict: v === "host" ? "A wins" : v === "guest" ? "B wins" : "No winner" }), battleData.conditions?.arena).catch(() => {});
 }
 
 function renderVerdict() {

@@ -24,12 +24,29 @@ const wrap = (text, size, lines) => {
   return out;
 };
 
+// Class comes from what the profile says first, then from the stats.
+export function classify(c) {
+  const text = [c.name, c.role, c.universe, c.description, [].concat(c.abilities || []).join(" ")].join(" ");
+  const values = STATS.map(([k]) => Number(c.stats?.[k]) || 0).filter(Boolean);
+  const avg = values.length ? values.reduce((a, b) => a + b) / values.length : 0;
+  if (/\b(sentinel|robot|android|automaton|mecha?)\b/i.test(text)) return "Sentinel";
+  if (/\bdemi.?god/i.test(text)) return "Demigod";
+  if (/\b(god|goddess|deity|godhood)\b/i.test(text)) return avg >= 80 ? "God" : "Demigod";
+  if (/\b(alien|extraterrestrial|martian|xeno)\b|from (the )?planet/i.test(text)) return "Alien";
+  if (/\b(demon|devil)\b/i.test(text)) return "Demon";
+  if (/\bmutant\b/i.test(text)) return "Mutant";
+  if (avg >= 95) return "God";
+  if (avg >= 90) return "Cosmic";
+  if (/super.?soldier|enhanced|serum|superhuman/i.test(text) || avg >= 75) return "Superhuman";
+  return "Mortal";
+}
+
 export function cameoCard(c, id, esc) {
   const n = ++uid;
   const values = STATS.map(([k]) => c.stats?.[k]);
   const level = values.every(Boolean) ? Math.min(99, Math.round(values.reduce((a, b) => a + b) / values.length)) : "?";
   const list = (Array.isArray(c.abilities) ? c.abilities : String(c.abilities || "").split(",")).map((x) => String(x).trim()).filter(Boolean).slice(0, 4);
-  const rarity = String(c.rarity || "Mortal").toUpperCase();
+  const rarity = classify(c).toUpperCase();
   const [title] = String(c.role || "Fighter").split(",");
   const type = String(c.type || grade(c.stats)[1]).toUpperCase();
   // Text that shrinks to fit instead of spilling out of its panel.
@@ -113,7 +130,7 @@ export function miniCard(c, id, esc) {
   const [rank] = grade(c.stats);
   return `<div class="mini" data-accent data-id="${esc(id || "")}">
     <div class="mini-art">${c.imageUrl ? `<img src="${esc(c.imageUrl)}" alt="">` : `<b>${esc((c.name || "?")[0])}</b>`}<span>${rank}</span></div>
-    <div class="mini-name">${esc(c.name || "Unnamed")}</div>
+    <div class="mini-name">${esc(c.name || "Unnamed")}<small style="display:block;color:#ffd23f">${classify(c)}</small></div>
     ${STATS.map(([k, label, icon]) => `<div class="mini-stat" title="${label}">${icon}<i><u style="width:${c.stats?.[k] || 0}%"></u></i><b>${c.stats?.[k] || "–"}</b></div>`).join("")}
   </div>`;
 }
