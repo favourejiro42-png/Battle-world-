@@ -380,3 +380,25 @@ select{appearance:none;-webkit-appearance:none;width:100%;max-width:100%;backgro
 .mini-stat{display:grid;grid-template-columns:18px 1fr 24px;gap:5px;align-items:center;padding:0 8px;font-size:11px}
 .mini-stat i{height:5px;background:#333;border-radius:3px}.mini-stat u{display:block;height:100%;background:var(--accent);border-radius:3px}
 .mini-stat b{text-align:right}
+.mute-btn{position:fixed;right:10px;bottom:calc(92px + env(safe-area-inset-bottom,0px));z-index:1001;width:40px;height:40px;border-radius:50%;border:1px solid #fff5;background:#000a;color:#fff;font-size:18px}
+.arena{position:fixed;inset:0;z-index:1000;background:#000;overflow:hidden}
+.arena-stage{position:absolute;top:0;left:0;width:100%;height:100%;overflow:hidden;background:url(./assets/volcano.jpg) center/cover;color:#fff}
+@media (orientation:portrait){.arena-stage{width:100vh;height:100vw;transform-origin:top left;transform:translateX(100vw) rotate(90deg)}}
+.arena-fight{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;gap:2%}
+.arena-card{width:140px;pointer-events:none;z-index:2;animation:push-l 1.4s ease-in-out infinite;transition:.9s cubic-bezier(.2,.8,.2,1)}
+.arena-card.right{animation-name:push-r}
+.arena-orb{width:170px;height:170px;mix-blend-mode:screen;animation:pulse .9s ease-in-out infinite;transition:.6s}
+.arena-orb img{width:100%;height:100%;object-fit:cover;border-radius:50%;animation:spin 3s linear infinite;-webkit-mask:radial-gradient(#000 55%,transparent 71%);mask:radial-gradient(#000 55%,transparent 71%)}
+@keyframes push-l{50%{transform:translateX(34px) rotate(3deg)}75%{transform:translateX(26px) rotate(-3deg)}}
+@keyframes push-r{50%{transform:translateX(-34px) rotate(-3deg)}75%{transform:translateX(-26px) rotate(3deg)}}
+@keyframes pulse{50%{transform:scale(1.18)}}
+@keyframes spin{to{transform:rotate(360deg)}}
+.arena i{position:absolute;bottom:-8px;width:5px;height:5px;border-radius:50%;background:#ffb020;box-shadow:0 0 8px 2px #ff4d00;animation:ember 5s linear infinite}
+@keyframes ember{to{transform:translate(40px,-105vh);opacity:0}}
+.burst .arena-card{animation:none}
+.burst .arena-orb{animation:none;transform:scale(5);opacity:0}
+.left-wins .left,.right-wins .right{transform:scale(1.15)}
+.left-wins .right{transform:translate(70vw,-40vh) rotate(70deg);opacity:0}
+.right-wins .left{transform:translate(-70vw,-40vh) rotate(-70deg);opacity:0}
+.arena-result{position:absolute;left:0;right:0;bottom:8px;z-index:3;display:flex;justify-content:center;align-items:center;gap:14px;font:900 20px Orbitron;text-shadow:0 2px 6px #000}
+@media (prefers-reduced-motion:reduce){.arena *{animation:none!important;transition:none!important}}
