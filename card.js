@@ -32,11 +32,15 @@ export function classify(c) {
   if (/\b(sentinel|robot|android|automaton|mecha?)\b/i.test(text)) return "Sentinel";
   if (/\bdemi.?god/i.test(text)) return "Demigod";
   if (/\b(god|goddess|deity|godhood)\b/i.test(text)) return avg >= 80 ? "God" : "Demigod";
+  if (/\bcelestial being\b|\ba celestial\b/i.test(text)) return "Celestial";
+  if (/\b(mythical|mythic|dragon|phoenix|titan)\b/i.test(text)) return "Mythical";
   if (/\b(alien|extraterrestrial|martian|xeno)\b|from (the )?planet/i.test(text)) return "Alien";
   if (/\b(demon|devil)\b/i.test(text)) return "Demon";
   if (/\bmutant\b/i.test(text)) return "Mutant";
   if (avg >= 95) return "God";
+  if (avg >= 92) return "Celestial";
   if (avg >= 90) return "Cosmic";
+  if (avg >= 85) return "Mythical";
   if (/super.?soldier|enhanced|serum|superhuman/i.test(text) || avg >= 75) return "Superhuman";
   return "Mortal";
 }
