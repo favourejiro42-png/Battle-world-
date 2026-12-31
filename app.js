@@ -276,7 +276,7 @@ function versusView() {
   <div class="card">
     <p class="eyebrow">⚙ BATTLE SETTINGS</p>
     <div class="setting-row"><span class="s-ico">⚖️</span><div class="s-label"><small>Judging Mode</small><select id="knowledge"><option>Standard knowledge</option><option>Full knowledge</option><option>No prior knowledge</option></select></div></div>
-    <div class="setting-row"><span class="s-ico">🏟️</span><div class="s-label"><small>Arena</small><select id="environment"><option>Neutral battlefield</option><option>Urban environment</option><option>Open wilderness</option><option>Cosmic void</option></select></div></div>
+    <div class="setting-row"><span class="s-ico">🏟️</span><div class="s-label"><small>Arena</small><select id="environment"><option>Volcano</option><option>Frozen citadel</option><option>Celestial ruins</option><option>Void realm</option><option>Neon city</option></select></div></div>
     <div class="setting-row"><span class="s-ico">⚡</span><div class="s-label"><small>Preparation</small><select id="prep"><option>No preparation</option><option>One day</option><option>One week</option></select></div></div>
     <div class="setting-row"><span class="s-ico">👑</span><div class="s-label"><small>Special Conditions</small><select><option>None</option></select></div></div>
   </div>
@@ -693,7 +693,7 @@ async function runBattle() {
         characterA: { ...a, imageUrl: undefined }, characterB: { ...b, imageUrl: undefined },
         conditions: { environment: $("#environment").value, knowledge: $("#knowledge").value, preparation: $("#prep").value, ...readOptions($("#vs-opts")) }
       }
-    }));
+    }), $("#environment").value);
     for (const key of ["verdict", "report"]) result[key] = String(result[key] || "").replace(/Character A\b/g, () => a.name).replace(/Character B\b/g, () => b.name);
     lastAnalysis = result;
     const verdictLabel = result.verdict || "Inconclusive";

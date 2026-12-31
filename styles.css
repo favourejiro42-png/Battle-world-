@@ -380,7 +380,7 @@ select{appearance:none;-webkit-appearance:none;width:100%;max-width:100%;backgro
 .mini-stat{display:grid;grid-template-columns:18px 1fr 24px;gap:5px;align-items:center;padding:0 8px;font-size:11px}
 .mini-stat i{height:5px;background:#333;border-radius:3px}.mini-stat u{display:block;height:100%;background:var(--accent);border-radius:3px}
 .mini-stat b{text-align:right}
-.mute-btn{position:fixed;right:10px;bottom:calc(92px + env(safe-area-inset-bottom,0px));z-index:1001;width:40px;height:40px;border-radius:50%;border:1px solid #fff5;background:#000a;color:#fff;font-size:18px}
+.mute-btn{position:fixed;right:10px;bottom:calc(92px + env(safe-area-inset-bottom,0px));z-index:30;width:40px;height:40px;border-radius:50%;border:1px solid #fff5;background:#000a;color:#fff;font-size:18px}
 .arena{position:fixed;inset:0;z-index:1000;background:#000;overflow:hidden}
 .arena-stage{position:absolute;top:0;left:0;width:100%;height:100%;overflow:hidden;background:url(./assets/volcano.jpg) center/cover;color:#fff}
 @media (orientation:portrait){.arena-stage{width:100vh;height:100vw;transform-origin:top left;transform:translateX(100vw) rotate(90deg)}}
@@ -431,3 +431,9 @@ select{appearance:none;-webkit-appearance:none;width:100%;max-width:100%;backgro
 .pc-foot b{display:block;color:#ffd23f;font-size:3.4cqw;overflow-wrap:anywhere}
 .pc-brand{text-align:center;padding-top:3cqw;font:italic 900 6cqw Orbitron;color:#ffc22e}
 .pc-brand small{display:block;font-size:2.6cqw;color:#fff}
+.arena .mute-btn{z-index:5;bottom:10px}
+.fx-snow .arena-stage>i{top:-8px;bottom:auto;background:#fff;box-shadow:0 0 6px #bfe6ff;animation-name:fall}
+.fx-rain .arena-stage>i{top:-30px;bottom:auto;width:2px;height:22px;background:#8fd8ff99;box-shadow:none;animation:fall .8s linear infinite}
+.fx-spark .arena-stage>i{background:#fff3b0;box-shadow:0 0 8px 2px #ffc83d}
+.fx-stars .arena-stage>i{background:#e3b5ff;box-shadow:0 0 8px 2px #9b30ff}
+@keyframes fall{to{transform:translateY(105vh)}}
