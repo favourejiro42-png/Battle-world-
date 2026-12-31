@@ -25,13 +25,28 @@ mute.type = "button"; mute.className = "mute-btn"; mute.setAttribute("aria-label
 mute.textContent = muted ? "🔇" : "🔊";
 mute.onclick = () => {
   muted = !muted; mute.textContent = muted ? "🔇" : "🔊";
-  try { localStorage.setItem("bw-muted", muted ? "1" : "0"); } catch {}
+  try { localStorage.setItem("bw-muted", muted ? "1" : "0"); localStorage.setItem("bw-music", muted ? "0" : "1"); } catch {}
+  sync();
 };
 document.body.append(mute);
 
 const wait = (ms) => new Promise((done) => setTimeout(done, ms));
 
+const pref = (key) => { try { return localStorage.getItem(key) !== "0"; } catch { return true; } };
+// The Music switch in Settings and the speaker button share one setting.
+document.addEventListener("bw-music", () => { muted = !pref("bw-music"); try { localStorage.setItem("bw-muted", muted ? "1" : "0"); } catch {} mute.textContent = muted ? "🔇" : "🔊"; sync(); });
+function boom() {
+  try {
+    const ctx = new AudioContext(), osc = ctx.createOscillator(), gain = ctx.createGain();
+    osc.type = "sawtooth"; osc.frequency.setValueAtTime(160, ctx.currentTime); osc.frequency.exponentialRampToValueAtTime(30, ctx.currentTime + 0.8);
+    gain.gain.setValueAtTime(0.5, ctx.currentTime); gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.9);
+    osc.connect(gain).connect(ctx.destination); osc.start(); osc.stop(ctx.currentTime + 0.9);
+    osc.onended = () => ctx.close();
+  } catch {}
+}
+
 export async function arenaClash(cardsHtml, names, work, arena) {
+  if (!pref("bw-anim")) return work;
   const [picture, music, fx] = ARENAS[arena] || ARENAS.Volcano;
   const el = document.createElement("div");
   el.className = `arena fx-${fx}`;
@@ -50,6 +65,7 @@ export async function arenaClash(cardsHtml, names, work, arena) {
     const verdict = String(result.verdict || "");
     const winner = /A wins/i.test(verdict) ? 0 : /B wins/i.test(verdict) ? 1 : -1;
     el.classList.add("burst", winner === 0 ? "left-wins" : winner === 1 ? "right-wins" : "no-winner");
+    if (pref("bw-sfx")) boom();
     await wait(1600);
     const box = el.querySelector(".arena-result");
     box.textContent = winner < 0 ? (verdict || "No winner").toUpperCase() : `🏆 ${names[winner]} WINS`;

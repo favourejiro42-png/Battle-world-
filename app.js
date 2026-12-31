@@ -1,3 +1,4 @@
+import { settingsPage, bindSettings } from "./settings-page.js";
 import { arenaClash } from "./arena.js";
 import { optionsHtml, readOptions } from "./match-options.js";
 import { liveRoyale } from "./live-royale.js";
@@ -481,16 +482,13 @@ function achievement(icon, title, desc, unlocked) {
 }
 
 function settingsView() {
-  return `${pageTitle("CONTROL CENTRE", "SETTINGS & ACCOUNT", "Manage your account and preferences.")}
-  <div class="card"><p class="eyebrow">ACCOUNT</p><b>${escapeHtml(currentUser?.email || "Signed-in account")}</b><p class="muted" style="margin-top:6px">Characters and verified ratings are tied to Firebase sign-in.</p></div>
-  <div class="card"><p class="eyebrow">🔔 PUSH NOTIFICATIONS</p><b>Managed by FreeWebToApp</b><p class="muted" style="margin-top:6px">The Android wrapper handles notification permission and delivery. No duplicate push service (such as OneSignal) is integrated.</p></div>
-  <div class="card"><p class="eyebrow">🛡️ SECURITY</p><p class="muted">AI calls, rooms, battle generation and finalization require a verified Firebase token and server-side rate limits. Authoritative records cannot be edited from the client.</p></div>
-  <button class="btn danger block" id="sign-out">SIGN OUT</button>`;
+  return settingsPage(currentUser, myPhoto, escapeHtml);
 }
 
 /* ---------------- page binding ---------------- */
 
 function bindPage() {
+  if (activePage === "settings") bindSettings({ user: currentUser, go, toast, modal, closeModal });
   if (activePage === "royale") royale.bind();
   document.querySelectorAll("[data-go]").forEach(b => b.addEventListener("click", () => go(b.dataset.go)));
   document.querySelectorAll("[data-goto]").forEach(b => b.addEventListener("click", () => go(b.dataset.goto)));
@@ -1450,16 +1448,7 @@ async function bindProfilePage() {
 }
 
 function openSettingsSheet() {
-  modal(`<div class="sheet-head"><div><p class="eyebrow">CONTROL CENTRE</p><h2>Settings</h2></div><button class="icon-btn" id="close-settings">✕</button></div>
-  <div class="card"><b>Account</b><p class="muted">${escapeHtml(currentUser?.email || "Signed-in account")}</p></div>
-  <div class="card"><b>🔔 Push notifications</b><p class="muted">Managed by the FreeWebToApp Android wrapper. No duplicate push service is integrated.</p></div>
-  <div class="card"><b>🛡️ Security</b><p class="muted">Authoritative battles and ratings are server-only; clients cannot alter results.</p></div>
-  <div class="sheet-actions"><button class="btn ghost" id="cancel-settings">CLOSE</button><button class="btn danger" id="sign-out">SIGN OUT</button></div>`);
-  $("#close-settings").onclick = closeModal;
-  $("#modal").insertAdjacentHTML("beforeend", '<button class="btn ghost block" id="test-notify" style="margin-top:10px">Test notification</button>');
-  $("#test-notify").onclick = () => toast(phoneNotify("Battle World", "Notifications are working."));
-  $("#cancel-settings").onclick = closeModal;
-  $("#sign-out").onclick = () => signOut(auth);
+  go("settings");
 }
 
 /* ---------------- readable text + styled dropdowns ---------------- */
