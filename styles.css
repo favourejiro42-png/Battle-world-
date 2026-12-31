@@ -393,7 +393,7 @@ select{appearance:none;-webkit-appearance:none;width:100%;max-width:100%;backgro
 @keyframes push-r{50%{transform:translateX(-34px) rotate(-3deg)}75%{transform:translateX(-26px) rotate(3deg)}}
 @keyframes pulse{50%{transform:scale(1.18)}}
 @keyframes spin{to{transform:rotate(360deg)}}
-.arena i{position:absolute;bottom:-8px;width:5px;height:5px;border-radius:50%;background:#ffb020;box-shadow:0 0 8px 2px #ff4d00;animation:ember 5s linear infinite}
+.arena-stage>i{position:absolute;bottom:-8px;width:5px;height:5px;border-radius:50%;background:#ffb020;box-shadow:0 0 8px 2px #ff4d00;animation:ember 5s linear infinite}
 @keyframes ember{to{transform:translate(40px,-105vh);opacity:0}}
 .burst .arena-card{animation:none}
 .burst .arena-orb{animation:none;transform:scale(5);opacity:0}
