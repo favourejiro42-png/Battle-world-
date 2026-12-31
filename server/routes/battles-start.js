@@ -1,3 +1,4 @@
+import { STAGES, affinities } from "../../royale-arenas.js";
 import { requireUser, sendError } from "../_lib/auth.js";
 import { enforceRateLimit } from "../_lib/ratelimit.js";
 import { getDb, serverTimestamp } from "../_lib/admin.js";
@@ -93,13 +94,17 @@ export default async function handler(req, res) {
 
     const conditions = room.settings || { arena: "Cosmic Arena" };
 
+    const spot = Math.max(0, STAGES.findIndex((x) => x.name === conditions.arena));
+    const effect = (c) => ["weakened by this arena", "none", "boosted by this arena"][affinities(c)[spot] + 1];
+    const arenaEffects = { host: effect(hostChar), guest: effect(guestChar), rule: "Weigh these arena effects and describe how the arena changes the fight." };
+
     // Authoritative generation: one AI call, one timeline.
     const ai = await callGroq(
       SYSTEM_PROMPT + CONDITION_RULE,
       {
+        conditions: { ...conditions, arenaEffects },
         host: dossier(hostChar),
         guest: dossier(guestChar),
-        conditions,
         phaseOrder: PHASES.map((p) => p.title),
       },
       { maxTokens: 4000, timeoutMs: 55000 }
