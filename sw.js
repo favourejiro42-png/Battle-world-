@@ -1,5 +1,5 @@
 // Offline fallback: newest files when online, saved copies when not.
-const CACHE = "battle-world-v10";
+const CACHE = "battle-world-v11";
 const SHELL = ["./", "./index.html", "./styles.css", "./app.js", "./card.js", "./royale.js", "./live-royale.js", "./match-options.js", "./arena.js", "./assets/volcano.jpg", "./assets/orb.jpg", "./firebase.js", "./assets/icon.jpg", "./assets/splash.jpg"];
 const HOSTS = [self.location.host, "www.gstatic.com", "fonts.googleapis.com", "fonts.gstatic.com", "cdnjs.cloudflare.com"];
 

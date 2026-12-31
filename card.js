@@ -8,21 +8,26 @@ function grade(stats) {
     .find(g => avg >= g[0]).slice(1);
 }
 
+const ICONS = [[/absor|vortex|drain/i, "🌀"], [/teleport|space|reality|portal/i, "🌌"], [/fire|flame|heat|laser/i, "🔥"], [/ice|frost/i, "❄️"], [/lightning|electr|speed/i, "⚡"], [/shield|armou?r|defen|regen|heal/i, "🛡️"], [/god|divine|royal|authority/i, "👑"], [/mind|psych|tele/i, "🧠"], [/sword|blade|strike|slash/i, "⚔️"], [/strength|punch|fist/i, "✊"]];
+
 export function cameoCard(c, id, esc) {
   const [rank, tier] = grade(c.stats);
-  return `<div class="cameo-wrap"><div class="cameo" data-accent>
-    <div class="cm-art">${c.imageUrl ? `<img src="${esc(c.imageUrl)}" alt="">` : `<b>${esc((c.name || "?")[0])}</b>`}</div>
-    <div class="cm-logo">BATTLE<br>WORLD</div><div class="cm-rarity">👑<br>${esc(c.rarity || "Mortal")}</div>
-    <div class="cm-grade"><small>RANK</small><b>${rank}</b></div>
-    <div class="cm-body">
-      <div class="cm-name">${esc(c.name || "Unnamed")}</div>
-      <div class="cm-title">${esc(c.role || c.universe || "Fighter")}</div>
-      <div class="cm-code">BW-${esc(String(id || "").slice(-4).toUpperCase())}</div>
-      <div class="cm-box"><h5>ESSENCE</h5><p>${esc(c.description || "No essence recorded yet.")}</p></div>
-      <div class="cm-box"><h5 class="mid">COMBAT STATISTICS</h5>${STATS.map(([k, label, icon]) => `<div class="cm-stat"><span>${icon}</span><span>${label.toUpperCase()}</span><i><u style="width:${c.stats?.[k] || 0}%"></u></i><em><b>${c.stats?.[k] || "–"}</b>/100</em></div>`).join("")}</div>
-      <div class="cm-foot"><div>GLOBAL RANK<b data-global="${esc(id || "")}">Unranked</b></div><span>✴</span><div>CLASSIFICATION<b class="red">${tier.toUpperCase()}</b></div></div>
-      <div class="cm-db">BATTLE WORLD • CHARACTER DATABASE</div>
-    </div></div></div>`;
+  const values = STATS.map(([k]) => c.stats?.[k]);
+  const level = values.every(Boolean) ? Math.min(99, Math.round(values.reduce((a, b) => a + b) / values.length)) : "?";
+  const list = (Array.isArray(c.abilities) ? c.abilities : String(c.abilities || "").split(",")).map((x) => String(x).trim()).filter(Boolean).slice(0, 4);
+  return `<div class="cameo-wrap"><div class="pc" data-accent>
+    <div class="pc-head">CAMEO CARD</div>
+    <div class="pc-art">${c.imageUrl ? `<img src="${esc(c.imageUrl)}" alt="">` : `<b>${esc((c.name || "?")[0])}</b>`}
+      <div class="pc-rarity">👑<span>${esc(c.rarity || "Mortal")}</span></div>
+      <div class="pc-plate"><div class="pc-name">${esc(c.name || "Unnamed")}</div><div class="pc-title">${esc(c.role || "Fighter")}</div></div></div>
+    ${c.quote ? `<p class="pc-quote">“${esc(c.quote)}”</p>` : ""}
+    <div class="pc-level"><span>LV. <b>${level}</b></span><span>⭐ RANK: <b>${rank}</b></span></div>
+    <div class="pc-box">${STATS.map(([k, label, icon]) => `<div class="pc-stat ${k}"><span>${icon}</span><div><small>${label === "Power level" ? "POWER" : label.toUpperCase()}</small><i><u style="width:${c.stats?.[k] || 0}%"></u></i></div><b>${c.stats?.[k] || "–"}</b></div>`).join("")}</div>
+    ${list.length ? `<h5>ABILITIES</h5><div class="pc-box pc-abil">${list.map((x) => `<div><span>${(ICONS.find(([re]) => re.test(x)) || [0, "✴️"])[1]}</span><small>${esc(x)}</small></div>`).join("")}</div>` : ""}
+    <h5>BIO</h5><div class="pc-box pc-bio">${esc(c.description || "No biography recorded yet.")}</div>
+    <div class="pc-foot"><div>AFFILIATION<b>${esc(c.universe || "Unknown")}</b></div><div>CLASS<b>${tier}</b></div><div>GLOBAL RANK<b data-global="${esc(id || "")}">Unranked</b></div></div>
+    <div class="pc-brand">BATTLE WORLD<small>FIGHT • SURVIVE • CONQUER</small></div>
+  </div></div>`;
 }
 
 export function miniCard(c, id, esc) {
