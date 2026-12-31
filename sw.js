@@ -1,6 +1,6 @@
 // Offline fallback: newest files when online, saved copies when not.
-const CACHE = "battle-world-v8";
-const SHELL = ["./", "./index.html", "./styles.css", "./app.js", "./card.js", "./royale.js", "./live-royale.js", "./match-options.js", "./firebase.js", "./assets/icon.jpg", "./assets/splash.jpg"];
+const CACHE = "battle-world-v9";
+const SHELL = ["./", "./index.html", "./styles.css", "./app.js", "./card.js", "./royale.js", "./live-royale.js", "./match-options.js", "./arena.js", "./assets/volcano.jpg", "./assets/orb.jpg", "./firebase.js", "./assets/icon.jpg", "./assets/splash.jpg"];
 const HOSTS = [self.location.host, "www.gstatic.com", "fonts.googleapis.com", "fonts.gstatic.com", "cdnjs.cloudflare.com"];
 
 self.addEventListener("install", e => {
@@ -10,7 +10,7 @@ self.addEventListener("activate", e => e.waitUntil(self.clients.claim()));
 
 self.addEventListener("fetch", e => {
   const url = new URL(e.request.url);
-  if (e.request.method !== "GET" || !HOSTS.includes(url.host) || url.pathname.startsWith("/api/")) return;
+  if (e.request.method !== "GET" || !HOSTS.includes(url.host) || url.pathname.startsWith("/api/") || url.pathname.endsWith(".m4a")) return;
   e.respondWith((async () => {
     const cache = await caches.open(CACHE);
     const network = fetch(e.request).then(res => {

@@ -1,3 +1,4 @@
+import { arenaClash } from "./arena.js";
 import { optionsHtml, readOptions } from "./match-options.js";
 import { liveRoyale } from "./live-royale.js";
 import { createRoyale } from "./royale.js";
@@ -686,13 +687,13 @@ async function runBattle() {
   btn.disabled = true; btn.textContent = "ANALYZING…";
   setChecks(["Reading character feats…", "Comparing abilities…", "Preparing battle simulation…", "Applying conditions…"]);
   try {
-    const result = await api("/api/groq", {
+    const result = await arenaClash([a, b].map(c => miniCard(c, "", escapeHtml)), [a.name, b.name], api("/api/groq", {
       task: "battle",
       payload: {
         characterA: { ...a, imageUrl: undefined }, characterB: { ...b, imageUrl: undefined },
         conditions: { environment: $("#environment").value, knowledge: $("#knowledge").value, preparation: $("#prep").value, ...readOptions($("#vs-opts")) }
       }
-    });
+    }));
     for (const key of ["verdict", "report"]) result[key] = String(result[key] || "").replace(/Character A\b/g, () => a.name).replace(/Character B\b/g, () => b.name);
     lastAnalysis = result;
     const verdictLabel = result.verdict || "Inconclusive";
