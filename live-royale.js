@@ -17,6 +17,7 @@ export function liveRoyale({ root, room, roomId, uid, characters, api, esc, toas
   const call = async (action, extra) => { try { await api("/api/rooms/royale", { roomId, action, ...extra }); } catch (e) { toast(e.message); } };
   if (!r) {
     picked.clear();
+    if (!room.guestId) root.insertAdjacentHTML("afterbegin", '<button class="btn gold block" disabled style="margin-bottom:12px">👑 BATTLE ROYALE: WAITING FOR A SECOND PLAYER</button>');
     if (room.guestId && ["joined", "ready"].includes(room.status)) {
       root.insertAdjacentHTML("afterbegin", '<button class="btn gold block" id="lr-open" style="margin-bottom:12px">👑 BATTLE ROYALE (UP TO 5 VS 5)</button>');
       root.querySelector("#lr-open").onclick = () => call("open");
@@ -25,9 +26,11 @@ export function liveRoyale({ root, room, roomId, uid, characters, api, esc, toas
   }
   const names = { host: room.hostName || "Host", guest: room.guestName || "Guest" };
   const left = s => r[s].filter(f => !r.out.includes(f.id));
-  const card = (f, attrs = "", on = false) => `<button type="button" class="ry-card" ${attrs} style="${on ? "outline:2px solid var(--gold)" : ""}">${f.thumb ? `<img src="${esc(f.thumb)}" alt="" style="width:56px;height:56px;object-fit:cover;border-radius:10px">` : ""}<span>${esc(f.name)}</span></button>`;
+  const card = (f, attrs = "", on = false) => `<button type="button" class="ry-card" ${attrs} style="${on ? "outline:2px solid var(--gold)" : ""}">${f.thumb ? `<img src="${esc(f.thumb)}" alt="" style="width:56px;height:56px;object-fit:cover;border-radius:10px">` : ""}<span>${esc(f.name)}</span>${f.id && r.cond?.[f.id] ? `<small title="${esc(r.cond[f.id].injuries)}">❤️ ${r.cond[f.id].health}%</small><meter min="0" max="100" low="35" high="70" optimum="100" value="${r.cond[f.id].health}" style="width:56px"></meter>` : f.id && started ? "<small>❤️ 100%</small>" : ""}</button>`;
   const started = r.host.length && r.guest.length;
   let body;
+  // Older royales have no ready list.
+  const ready = r.ready || {};
   if (!r[me].length) {
     body = `<p>Pick up to 5 fighters.</p><div class="ry-grid">${characters.map(c => card({ name: c.name, thumb: c.imageUrl }, `data-pick="${c.id}"`, picked.has(c.id))).join("")}</div><button class="btn gold block" id="lr-lock">LOCK IN TEAM (${picked.size}/5)</button>`;
   } else if (!started) {
@@ -35,10 +38,11 @@ export function liveRoyale({ root, room, roomId, uid, characters, api, esc, toas
   } else {
     const over = !left("host").length || !left("guest").length;
     const champ = left("host").length ? "host" : left("guest").length ? "guest" : null;
-    const ring = ["host", "guest"].map(s => { const f = r[s].find(x => x.id === r.active[s]); return `<div><p>${esc(names[s])} (${left(s).length} left)</p>${f ? card(f) : "<b>Choosing…</b>"}</div>`; }).join("<b>VS</b>");
+    const ring = ["host", "guest"].map(s => { const f = r[s].find(x => x.id === r.active[s]); return `<div><p>${esc(names[s])} (${left(s).length} left)</p>${f ? card(f) : (ready[s] ? "<b>🔒 Locked in</b>" : "<b>Choosing…</b>")}</div>`; }).join("<b>VS</b>");
     body = `<div style="display:flex;justify-content:space-between;align-items:center;text-align:center">${ring}</div>`;
     if (over) body += `<h2>🏆 ${champ ? `${esc(names[champ])} WINS` : "DRAW"}</h2>`;
-    else if (!r.active[me]) body += `<p>Send in a fighter:</p><div class="ry-grid">${left(me).map(f => card(f, `data-send="${esc(f.id)}"`)).join("")}</div>`;
+    else if (!r.active[me] && ready[me]) body += `<p>Your pick is locked in secret. Waiting for ${esc(names[them])}…</p>`;
+    else if (!r.active[me]) body += `<p>${ready[them] ? `${esc(names[them])} has picked. ` : ""}Pick your fighter in secret. A hurt winner can rest:</p><div class="ry-grid">${left(me).map(f => card(f, `data-send="${esc(f.id)}"`)).join("")}</div>`;
     else if (r.active[them]) body += `<button class="btn gold block" id="lr-fight">${Date.now() - r.busy < 60000 ? "THE AI IS JUDGING…" : "⚔ FIGHT"}</button>`;
     body += r.log.map((b, i) => `<div class="card"><h3>Bout ${i + 1}: ${esc(b.title)}</h3><details><summary>Read the battle</summary><p>${esc(b.report)}</p></details></div>`).reverse().join("");
   }
