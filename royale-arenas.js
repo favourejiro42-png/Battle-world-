@@ -4,7 +4,7 @@ export const STAGES = [
     boost: /fire|flame|lava|heat|magma|fl(y|ight)/i, hurt: /ice|frost|cold|cryo/i, fear: /heat|fire|flame/i },
   { name: "Frozen citadel", title: "❄️ Deep Freeze", rule: "Speed drops and stamina drains: winning costs at least 25 health.", minLoss: 25,
     boost: /ice|frost|cryo|cold|durab|armou?r|endur/i, hurt: /fire|flame|super.?speed/i, fear: /cold|ice|freez/i },
-  { name: "Celestial ruins", title: "✨ Judgement of the Gods", rule: "The winner gets 20 health back.", heal: 20,
+  { name: "Celestial ruins", title: "✨ Judgement of the Gods", rule: "Powers already used in this royale are spent. Basic fighting is always allowed. The winner gets 20 health back.", heal: 20, once: true,
     boost: /divine|holy|god|light|angel|celestial/i, hurt: /dark|demon|shadow|curse/i, fear: /holy|light|divine/i },
   { name: "Void realm", title: "🌀 Chaos Rift", rule: "Fighters are drawn at random.", random: true,
     boost: /space|cosmic|void|gravity|portal|teleport|spatial/i, hurt: /nature|plant|earth|soil/i, fear: /void|space|vacuum/i },
