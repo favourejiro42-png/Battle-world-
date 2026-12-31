@@ -1,3 +1,4 @@
+@import url('https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,600;1,600;1,800&display=swap');
 /* BATTLE WORLD — neon cosmic mobile design system (StoryLoft) */
 *{box-sizing:border-box}
 :root{
@@ -437,3 +438,11 @@ select{appearance:none;-webkit-appearance:none;width:100%;max-width:100%;backgro
 .fx-spark .arena-stage>i{background:#fff3b0;box-shadow:0 0 8px 2px #ffc83d}
 .fx-stars .arena-stage>i{background:#e3b5ff;box-shadow:0 0 8px 2px #9b30ff}
 @keyframes fall{to{transform:translateY(105vh)}}
+.xc{display:block;width:100%;height:auto;margin:8px 0;cursor:zoom-in}
+.xc-h{font-family:"Barlow Condensed",Orbitron,sans-serif;font-style:italic;font-weight:800}
+.xc-b{font-family:"Barlow Condensed",sans-serif;font-weight:600}
+.xc-i{font-family:"Barlow Condensed",sans-serif;font-style:italic;font-weight:600}
+.xc-glow{filter:drop-shadow(0 0 10px var(--accent,#ff1f3d))}
+.xc-zoom{position:fixed;inset:0;z-index:1100;background:#000;display:grid;place-items:center;overflow:hidden}
+.xc-zoom .xc{width:min(100vw,150vh);margin:0;cursor:zoom-out}
+@media (orientation:portrait){.xc-zoom .xc{position:absolute;width:min(100vh,150vw);top:50%;left:50%;transform:translate(-50%,-50%) rotate(90deg)}}

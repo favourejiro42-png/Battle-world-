@@ -636,6 +636,8 @@ function editCharacter(c) {
     <div class="row-2"><div class="form-field"><label>UNIVERSE</label><input name="universe" value="${escapeHtml(c.universe || "")}"></div>
     <div class="form-field"><label>ROLE</label><input name="role" value="${escapeHtml(c.role || "")}"></div></div>
     <div class="form-field"><label>BIOGRAPHY</label><textarea name="description" rows="3">${escapeHtml(c.description || "")}</textarea></div>
+    <div class="form-field"><label>CARD QUOTE</label><input name="quote" maxlength="70" value="${escapeHtml(c.quote || "")}"></div>
+    <div class="form-field"><label>TYPE (HERO, VILLAIN…)</label><input name="type" maxlength="16" value="${escapeHtml(c.type || "")}"></div>
     <div class="form-field"><label>ABILITIES (comma separated)</label><textarea name="abilities" rows="2">${escapeHtml((c.abilities || []).join(", "))}</textarea></div>
     <div class="form-field"><label>FEATS</label><textarea name="feats" rows="2">${escapeHtml(c.feats || "")}</textarea></div>
     <div class="form-field"><label>WEAKNESSES</label><textarea name="weaknesses" rows="2">${escapeHtml(c.weaknesses || "")}</textarea></div>
@@ -651,6 +653,7 @@ function editCharacter(c) {
     const update = {
       name: f.get("name").trim(), universe: f.get("universe").trim(), role: f.get("role").trim(),
       description: f.get("description").trim(),
+      quote: String(f.get("quote") || "").trim(), type: String(f.get("type") || "").trim(),
       abilities: f.get("abilities").split(",").map(x => x.trim()).filter(Boolean),
       feats: f.get("feats").trim(), weaknesses: f.get("weaknesses").trim(),
       source: f.get("source").trim(), stats: null, statsAuto: false, updatedAt: serverTimestamp()
