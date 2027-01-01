@@ -59,7 +59,12 @@ export async function callGroq(systemPrompt, userPayload, options = {}) {
 
   const data = await upstream.json().catch(() => ({}));
   if (!upstream.ok) {
-    const err = new Error(data?.error?.message || "The AI provider could not complete the request.");
+    // The provider's own text names the account, so it goes to the logs only.
+    console.error("Groq error:", upstream.status, data?.error?.message);
+    const detail = String(data?.error?.message || "");
+    const err = new Error(upstream.status !== 429 ? "The arena judge could not finish that. Please try again." :
+      /per day|\((RPD|TPD)\)/i.test(detail) ? "The arena judge has reached today's limit. Please try again later." :
+      "The arena is busy right now. Wait a minute and try again.");
     err.status = upstream.status >= 400 && upstream.status < 600 ? upstream.status : 502;
     throw err;
   }
