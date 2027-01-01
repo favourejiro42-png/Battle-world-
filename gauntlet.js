@@ -15,8 +15,8 @@ const FOES = [
     "Deception, illusion and misdirection.", "What you see of Zen's magic may not show where his true power is."),
   foe("balor", "Balor", "The Mage", "Celestial ruins", [99, 85, 92, 95], ["Lords of Justice and Judgement", "Spellcraft", "Magical barriers", "Judgement energy"],
     "A mage with access to the Lords of Justice and Judgement.", "Zen's Lord's Rules are cast like spells, so they can be contested."),
-  foe("zen", "Lord Ruler Zen", "Final Boss", "Void realm", [100, 100, 100, 100], ["Rune Sorcery", "Lord's Rules", "Soul Dominion", "Sovereign Assimilation", "Spellcraft", "Multiversal Authority", "Innate: regeneration, perception, magic resistance"],
-    "A multiversal ruler far above every warrior in the Gauntlet. He already wields the powers of Malakor, Blur, Azrael and Balor together. He temporarily gains the powers of everyone he defeats, with no limit. His Rules can suppress, bind, reflect and strengthen within his domain.")
+  foe("zen", "Lord Ruler Zen", "Final Boss", "Void realm", [100, 100, 100, 100], ["Primordial Runes: older than the first universe", "Time Seal: can halt or rewind a moment inside his domain", "Undying Throne: reforms as long as one rune survives", "Soul Erasure", "Rune Sorcery", "Lord's Rules", "Soul Dominion", "Sovereign Assimilation", "Spellcraft", "Multiversal Authority", "Innate: regeneration, perception, magic resistance"],
+    "An ancient being who ruled before the first universe was born and has outlived countless gods. A multiversal ruler far above every warrior in the Gauntlet. He already wields the powers of Malakor, Blur, Azrael and Balor together. He temporarily gains the powers of everyone he defeats, with no limit. His Rules can suppress, bind, reflect and strengthen within his domain.")
 ];
 
 const PHASES = [
@@ -81,9 +81,9 @@ export function openGauntlet({ root, characters, uid, api, esc, toast }) {
   setTheme(boss ? "zen" : null);
   const enemy = FOES[run.stage];
   if (boss && !run.team) {
-    page(`${scout}<p>Choose up to 5 survivors to face Zen through three phases. Anyone he beats, he absorbs.</p>${grid(alive.map(mine))}<button class="btn gold block" id="g-go">FACE ZEN</button>${end}`);
+    page(`${scout}<p>Choose up to 8 survivors to face Zen through three phases. Each phase takes two victories, and he heals when he wins. Anyone he beats, he absorbs.</p>${grid(alive.map(mine))}<button class="btn gold block" id="g-go">FACE ZEN</button>${end}`);
     bindEnd();
-    return chooser(1, Math.min(5, alive.length), "FACE ZEN", (team) => { run.team = team; save(); draw(); });
+    return chooser(1, Math.min(8, alive.length), "FACE ZEN", (team) => { run.team = team; save(); draw(); });
   }
   const ready = boss ? run.team.filter((id) => alive.includes(id)) : alive;
   if (!ready.length) {
@@ -113,14 +113,15 @@ export function openGauntlet({ root, characters, uid, api, esc, toast }) {
       // Each boss phase has its own health bar.
       const nextPhase = () => { run.phase++; run.bossHp = 100; if (run.phase >= PHASES.length) run.stage = 5; };
       if (victory) {
-        run.hp[c.id] = clamp(result.winnerHealth, 1, Math.max(1, (run.hp[c.id] ?? 100) - (boss ? 40 : 20)), (run.hp[c.id] ?? 100) - 35);
-        if (boss) nextPhase(); else run.stage++;
+        run.hp[c.id] = clamp(result.winnerHealth, 1, Math.max(1, (run.hp[c.id] ?? 100) - (boss ? 50 : 20)), (run.hp[c.id] ?? 100) - (boss ? 55 : 35));
+        if (boss) { run.bossHp -= 60; if (run.bossHp <= 0) nextPhase(); } else run.stage++;
       } else {
         run.out.push(c.id);
         if (boss) {
           run.taken.push(c.id);
-          run.bossHp -= clamp(result.bossDamage, 0, 30, 10);
+          run.bossHp -= clamp(result.bossDamage, 0, 20, 5);
           if (run.bossHp <= 0) nextPhase();
+          else run.bossHp = Math.min(100, run.bossHp + 15);
         }
       }
       if (boss) delete run.rule;
