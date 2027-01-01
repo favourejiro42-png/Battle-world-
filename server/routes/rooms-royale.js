@@ -93,7 +93,15 @@ export default async function handler(req, res) {
         await change((now) => ({ ...live(now), busy: 0 }));
         throw err;
       }
-      const win = result.winner === "A" ? 0 : result.winner === "B" ? 1 : null;
+      // The AI may answer "B", "Character B" or the fighter's name.
+      const said = String(result.winner || "").trim().toLowerCase();
+      const found = ["a", "b"].findIndex((letter, i) => said === letter || said === `character ${letter}` ||
+        said === `fighter ${letter}` || said === pair[i].name.toLowerCase());
+      if (found < 0 && said !== "none") {
+        await change((now) => ({ ...live(now), busy: 0 }));
+        fail("The judge gave an unclear result. Tap Fight again.", 502);
+      }
+      const win = found < 0 ? null : found;
       await change((now) => {
         if (live(now).busy !== stamp) return now;
         const out = [...now.out], cond = { ...now.cond }, used = { ...now.used };
