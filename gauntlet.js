@@ -1,6 +1,6 @@
 // The Gauntlet: four warriors, then Lord Ruler Zen. Progress is saved on this phone.
 import { cameoCard, miniCard } from "./card.js";
-import { arenaClash } from "./arena.js";
+import { arenaClash, setTheme } from "./arena.js";
 
 const foe = (key, name, role, arena, s, abilities, description, clue) =>
   ({ key, name, role, arena, abilities, description, clue, universe: "The Gauntlet", imageUrl: `./assets/g-${key}.jpg`,
@@ -17,6 +17,19 @@ const FOES = [
     "A mage with access to the Lords of Justice and Judgement.", "Zen's Lord's Rules are cast like spells, so they can be contested."),
   foe("zen", "Lord Ruler Zen", "Final Boss", "Void realm", [100, 100, 100, 100], ["Rune Sorcery", "Lord's Rules", "Soul Dominion", "Sovereign Assimilation", "Spellcraft", "Multiversal Authority", "Innate: regeneration, perception, magic resistance"],
     "A multiversal ruler far above every warrior in the Gauntlet. He already wields the powers of Malakor, Blur, Azrael and Balor together. He temporarily gains the powers of everyone he defeats, with no limit. His Rules can suppress, bind, reflect and strengthen within his domain.")
+];
+
+const PHASES = [
+  { name: "Runes and Spells", arena: "Void realm", text: "Ancient runes shield him. His spells bend dimensions.", line: "Kneel, or be written out of existence." },
+  { name: "Lord's Rules", arena: "Celestial ruins", text: "His domain obeys him. The Rules hit far harder.", line: "Here, even your strength needs my permission." },
+  { name: "Soul Dominion", arena: "Volcano", text: "The underworld answers. He tears at souls and wields every absorbed power at once.", line: "Your soul was mine before you arrived." }
+];
+const RULES = [
+  ["Suppression", "one of your fighter's strongest abilities is weakened"],
+  ["Binding", "your fighter's movement is restricted"],
+  ["Reflection", "incoming energy attacks are redirected back"],
+  ["Authority", "Zen's own abilities are strengthened"],
+  ["Dominion", "the battlefield itself turns against your fighter"]
 ];
 
 export function openGauntlet({ root, characters, uid, api, esc, toast }) {
@@ -45,7 +58,7 @@ export function openGauntlet({ root, characters, uid, api, esc, toast }) {
   if (!run) {
     if (characters.length < 3) return page("<p>You need at least 3 characters in your Vault to enter.</p>");
     page(`<p>Bring 3 to 8 fighters. Damage stays with them, and a fighter who loses is gone for this run.</p>${grid(characters)}<button class="btn gold block" id="g-go">ENTER THE GAUNTLET</button>`);
-    return chooser(3, 8, "ENTER THE GAUNTLET", (squad) => { run = { squad, hp: {}, out: [], taken: [], stage: 0, bossHp: 100, team: null, note: "" }; save(); draw(); });
+    return chooser(3, 8, "ENTER THE GAUNTLET", (squad) => { run = { squad, hp: {}, out: [], taken: [], stage: 0, phase: 0, bossHp: 100, team: null, note: "" }; save(); draw(); });
   }
 
   const alive = run.squad.filter((id) => mine(id) && !run.out.includes(id));
@@ -60,18 +73,24 @@ export function openGauntlet({ root, characters, uid, api, esc, toast }) {
   }
 
   const boss = run.stage === 4;
+  run.phase = run.phase || 0;
+  const phase = PHASES[run.phase] || PHASES[2];
+  // A new Rule is announced before each boss bout.
+  if (boss && run.rule === undefined) { run.rule = Math.floor(Math.random() * RULES.length); save(); }
+  const rule = RULES[run.rule] || RULES[0];
+  setTheme(boss ? "zen" : null);
   const enemy = FOES[run.stage];
   if (boss && !run.team) {
-    page(`${scout}<p>Choose up to 3 survivors to face Zen. Anyone he beats, he absorbs.</p>${grid(alive.map(mine))}<button class="btn gold block" id="g-go">FACE ZEN</button>${end}`);
+    page(`${scout}<p>Choose up to 5 survivors to face Zen through three phases. Anyone he beats, he absorbs.</p>${grid(alive.map(mine))}<button class="btn gold block" id="g-go">FACE ZEN</button>${end}`);
     bindEnd();
-    return chooser(1, Math.min(3, alive.length), "FACE ZEN", (team) => { run.team = team; save(); draw(); });
+    return chooser(1, Math.min(5, alive.length), "FACE ZEN", (team) => { run.team = team; save(); draw(); });
   }
   const ready = boss ? run.team.filter((id) => alive.includes(id)) : alive;
   if (!ready.length) {
     page(`<h3>☠️ ZEN STANDS</h3><p>${esc(run.note)}</p>${end}`);
     return bindEnd();
   }
-  page(`${run.note ? `<div class="card">${esc(run.note)}</div>` : ""}<p class="eyebrow">${boss ? `FINAL BOSS · ZEN HEALTH ${run.bossHp}%` : `WARRIOR ${run.stage + 1} OF 4`} · ${enemy.arena.toUpperCase()}</p>${cameoCard(enemy, "", esc)}${scout}<p>Tap your fighter:</p>${grid(ready.map(mine))}${end}`);
+  page(`${run.note ? `<div class="card">${esc(run.note)}</div>` : ""}<p class="eyebrow">${boss ? `PHASE ${run.phase + 1} OF 3 · ZEN ${run.bossHp}%` : `WARRIOR ${run.stage + 1} OF 4`} · ${(boss ? phase.arena : enemy.arena).toUpperCase()}</p>${boss ? `<div class="card"><h3>${phase.name}</h3><p><i>“${phase.line}”</i></p><p>${phase.text}</p><p><b>📜 Rule of ${rule[0]}:</b> ${rule[1]}.</p></div><meter min="0" max="100" value="${run.bossHp}" style="width:100%"></meter>` : ""}${cameoCard(enemy, "", esc)}${scout}<p>Tap your fighter:</p>${grid(ready.map(mine))}${end}`);
   bindEnd();
   let busy = false;
   root.querySelectorAll("[data-pick]").forEach((el) => el.onclick = async () => {
@@ -85,23 +104,26 @@ export function openGauntlet({ root, characters, uid, api, esc, toast }) {
         payload: {
           characterA: { ...dossier(c), health: run.hp[c.id] ?? 100 },
           characterB: { ...dossier(enemy), health: boss ? run.bossHp : 100, absorbed: boss ? [...FOES.slice(0, 4), ...run.taken.map(mine)].map(dossier) : [] },
-          conditions: { arena: enemy.arena, finalBoss: boss, knownWeaknesses: boss ? FOES.slice(0, 4).map((f) => f.clue) : [] }
+          conditions: { arena: boss ? phase.arena : enemy.arena, bossPhase: boss ? `${phase.name}: ${phase.text}` : "", activeRule: boss ? `Rule of ${rule[0]}: ${rule[1]}` : "", finalBoss: boss, knownWeaknesses: boss ? FOES.slice(0, 4).map((f) => f.clue) : [] }
         }
-      }), enemy.arena);
+      }), boss ? phase.arena : enemy.arena, boss ? "zen" : undefined);
       const victory = /A wins/i.test(result.verdict);
       const story = String(result.report || "").replace(/Character A\b/g, () => c.name).replace(/Character B\b/g, () => enemy.name).slice(0, 900);
       const clamp = (n, low, high, other) => Math.max(low, Math.min(high, Math.round(Number(n)) || other));
+      // Each boss phase has its own health bar.
+      const nextPhase = () => { run.phase++; run.bossHp = 100; if (run.phase >= PHASES.length) run.stage = 5; };
       if (victory) {
         run.hp[c.id] = clamp(result.winnerHealth, 1, Math.max(1, (run.hp[c.id] ?? 100) - (boss ? 40 : 20)), (run.hp[c.id] ?? 100) - 35);
-        run.stage = boss ? 5 : run.stage + 1;
+        if (boss) nextPhase(); else run.stage++;
       } else {
         run.out.push(c.id);
         if (boss) {
           run.taken.push(c.id);
           run.bossHp -= clamp(result.bossDamage, 0, 30, 10);
-          if (run.bossHp <= 0) run.stage = 5;
+          if (run.bossHp <= 0) nextPhase();
         }
       }
+      if (boss) delete run.rule;
       run.note = `${victory ? `${c.name} beat ${enemy.name}.` : `${c.name} fell to ${enemy.name}.`} ${story}`;
       save(); draw(); window.scrollTo(0, 0);
     } catch (error) { busy = false; toast(error.message || "The fight could not be judged."); }

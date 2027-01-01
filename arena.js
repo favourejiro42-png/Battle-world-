@@ -9,7 +9,7 @@ export const ARENAS = {
   "Void realm": ["void", "void", "stars"],
   "Neon city": ["neon", "neon", "rain"]
 };
-const tracks = Object.fromEntries(["inferno", "celestial", "void", "neon"].map((n) => [n, track(`./assets/${n}.m4a`)]));
+const tracks = Object.fromEntries(["inferno", "celestial", "void", "neon", "zen"].map((n) => [n, track(`./assets/${n}.m4a`)]));
 let current = home, muted = false;
 try { muted = localStorage.getItem("bw-muted") === "1"; } catch {}
 
@@ -32,6 +32,9 @@ document.body.append(mute);
 
 const wait = (ms) => new Promise((done) => setTimeout(done, ms));
 
+// Background music: the home theme unless a screen asks for another.
+let base = home;
+export function setTheme(name) { base = tracks[name] || home; current = base; sync(); }
 const pref = (key) => { try { return localStorage.getItem(key) !== "0"; } catch { return true; } };
 // The Music switch in Settings and the speaker button share one setting.
 document.addEventListener("bw-music", () => { muted = !pref("bw-music"); try { localStorage.setItem("bw-muted", muted ? "1" : "0"); } catch {} mute.textContent = muted ? "🔇" : "🔊"; sync(); });
@@ -45,7 +48,7 @@ function boom() {
   } catch {}
 }
 
-export async function arenaClash(cardsHtml, names, work, arena) {
+export async function arenaClash(cardsHtml, names, work, arena, theme) {
   if (!pref("bw-anim")) return work;
   const [picture, music, fx] = ARENAS[arena] || ARENAS.Volcano;
   const el = document.createElement("div");
@@ -58,8 +61,8 @@ export async function arenaClash(cardsHtml, names, work, arena) {
   el.querySelectorAll("i").forEach((p) => { p.style.left = `${Math.random() * 100}%`; p.style.animationDelay = `${-Math.random() * 5}s`; });
   document.body.append(el);
   el.append(mute);
-  current = tracks[music]; current.currentTime = 0; sync();
-  const leave = () => { document.body.append(mute); el.remove(); current = home; sync(); };
+  current = tracks[theme || music]; if (current !== base) current.currentTime = 0; sync();
+  const leave = () => { document.body.append(mute); el.remove(); current = base; sync(); };
   try {
     const [result] = await Promise.all([work, wait(6000)]);
     const verdict = String(result.verdict || "");

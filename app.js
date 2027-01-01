@@ -1,3 +1,4 @@
+import { setTheme } from "./arena.js";
 import { openGauntlet } from "./gauntlet.js";
 import { settingsPage, bindSettings } from "./settings-page.js";
 import { arenaClash } from "./arena.js";
@@ -489,6 +490,7 @@ function settingsView() {
 /* ---------------- page binding ---------------- */
 
 function bindPage() {
+  setTheme(null);
   if (activePage === "versus") {
     $("#page").insertAdjacentHTML("afterbegin", '<button class="btn gold block" id="open-gauntlet" style="margin-bottom:12px">⚔️ THE GAUNTLET (SOLO)</button>');
     $("#open-gauntlet").onclick = () => openGauntlet({ root: $("#page"), characters, uid: currentUser.uid, api, esc: escapeHtml, toast });
