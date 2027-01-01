@@ -1,3 +1,4 @@
+import { openGauntlet } from "./gauntlet.js";
 import { settingsPage, bindSettings } from "./settings-page.js";
 import { arenaClash } from "./arena.js";
 import { optionsHtml, readOptions } from "./match-options.js";
@@ -488,6 +489,10 @@ function settingsView() {
 /* ---------------- page binding ---------------- */
 
 function bindPage() {
+  if (activePage === "versus") {
+    $("#page").insertAdjacentHTML("afterbegin", '<button class="btn gold block" id="open-gauntlet" style="margin-bottom:12px">⚔️ THE GAUNTLET (SOLO)</button>');
+    $("#open-gauntlet").onclick = () => openGauntlet({ root: $("#page"), characters, uid: currentUser.uid, api, esc: escapeHtml, toast });
+  }
   if (activePage === "settings") bindSettings({ user: currentUser, go, toast, modal, closeModal });
   if (activePage === "royale") royale.bind();
   document.querySelectorAll("[data-go]").forEach(b => b.addEventListener("click", () => go(b.dataset.go)));
