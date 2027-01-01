@@ -7,16 +7,16 @@ const foe = (key, name, role, arena, s, abilities, description, clue) =>
     stats: { power: s[0], strength: s[1], speed: s[2], durability: s[3] } });
 
 const FOES = [
-  foe("malakor", "Malakor", "The Brute", "Volcano", [86, 95, 60, 95], ["Solar-system strength", "Solar-system durability", "Brute force"],
+  foe("malakor", "Malakor", "The Brute", "Volcano", [95, 100, 78, 100], ["Solar-system strength: blows that can shatter a star system", "Solar-system durability", "Brute force"],
     "Overwhelming physical force and exceptional resilience.", "Zen's defensive runes are a key part of his protection."),
-  foe("blur", "Blur", "The Speedster", "Neon city", [85, 68, 97, 70], ["Cosmic speed", "Cosmic reflexes"],
+  foe("blur", "Blur", "The Speedster", "Neon city", [94, 82, 100, 85], ["Cosmic speed", "Cosmic reflexes"],
     "Cosmic speed, rapid engagement and overwhelming mobility.", "Zen's movement is tied to some of his rune systems."),
-  foe("azrael", "Azrael", "The Trickster", "Frozen citadel", [88, 65, 85, 74], ["Illusion Dominion", "Shadow Replication", "Phantom Shift", "Cursed Mark", "Spatial Deception", "Mind Mirage", "Reality Misdirection"],
+  foe("azrael", "Azrael", "The Trickster", "Frozen citadel", [96, 80, 93, 88], ["Illusion Dominion", "Shadow Replication", "Phantom Shift", "Cursed Mark", "Spatial Deception", "Mind Mirage", "Reality Misdirection"],
     "Deception, illusion and misdirection.", "What you see of Zen's magic may not show where his true power is."),
-  foe("balor", "Balor", "The Mage", "Celestial ruins", [93, 70, 80, 85], ["Lords of Justice and Judgement", "Spellcraft", "Magical barriers", "Judgement energy"],
+  foe("balor", "Balor", "The Mage", "Celestial ruins", [99, 85, 92, 95], ["Lords of Justice and Judgement", "Spellcraft", "Magical barriers", "Judgement energy"],
     "A mage with access to the Lords of Justice and Judgement.", "Zen's Lord's Rules are cast like spells, so they can be contested."),
-  foe("zen", "Lord Ruler Zen", "Final Boss", "Void realm", [99, 90, 92, 96], ["Rune Sorcery", "Lord's Rules", "Soul Dominion", "Sovereign Assimilation", "Spellcraft", "Multiversal Authority", "Innate: regeneration, perception, magic resistance"],
-    "A multiversal ruler. He temporarily gains the powers of everyone he defeats, with no limit. His Rules can suppress, bind, reflect and strengthen within his domain.")
+  foe("zen", "Lord Ruler Zen", "Final Boss", "Void realm", [100, 100, 100, 100], ["Rune Sorcery", "Lord's Rules", "Soul Dominion", "Sovereign Assimilation", "Spellcraft", "Multiversal Authority", "Innate: regeneration, perception, magic resistance"],
+    "A multiversal ruler far above every warrior in the Gauntlet. He already wields the powers of Malakor, Blur, Azrael and Balor together. He temporarily gains the powers of everyone he defeats, with no limit. His Rules can suppress, bind, reflect and strengthen within his domain.")
 ];
 
 export function openGauntlet({ root, characters, uid, api, esc, toast }) {
@@ -84,7 +84,7 @@ export function openGauntlet({ root, characters, uid, api, esc, toast }) {
         task: "gauntlet",
         payload: {
           characterA: { ...dossier(c), health: run.hp[c.id] ?? 100 },
-          characterB: { ...dossier(enemy), health: boss ? run.bossHp : 100, absorbed: boss ? run.taken.map((id) => dossier(mine(id))) : [] },
+          characterB: { ...dossier(enemy), health: boss ? run.bossHp : 100, absorbed: boss ? [...FOES.slice(0, 4), ...run.taken.map(mine)].map(dossier) : [] },
           conditions: { arena: enemy.arena, finalBoss: boss, knownWeaknesses: boss ? FOES.slice(0, 4).map((f) => f.clue) : [] }
         }
       }), enemy.arena);
@@ -92,13 +92,13 @@ export function openGauntlet({ root, characters, uid, api, esc, toast }) {
       const story = String(result.report || "").replace(/Character A\b/g, () => c.name).replace(/Character B\b/g, () => enemy.name).slice(0, 900);
       const clamp = (n, low, high, other) => Math.max(low, Math.min(high, Math.round(Number(n)) || other));
       if (victory) {
-        run.hp[c.id] = clamp(result.winnerHealth, 1, (run.hp[c.id] ?? 100) - 5, (run.hp[c.id] ?? 100) - 25);
+        run.hp[c.id] = clamp(result.winnerHealth, 1, Math.max(1, (run.hp[c.id] ?? 100) - (boss ? 40 : 20)), (run.hp[c.id] ?? 100) - 35);
         run.stage = boss ? 5 : run.stage + 1;
       } else {
         run.out.push(c.id);
         if (boss) {
           run.taken.push(c.id);
-          run.bossHp -= clamp(result.bossDamage, 5, 50, 20);
+          run.bossHp -= clamp(result.bossDamage, 0, 30, 10);
           if (run.bossHp <= 0) run.stage = 5;
         }
       }
