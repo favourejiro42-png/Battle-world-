@@ -45,7 +45,14 @@ export function classify(c) {
   return "Mortal";
 }
 
+// Players' characters stop at 97. Only Gauntlet fighters may go higher.
+export function capped(c) {
+  if (c.gauntlet || !c.stats) return c;
+  return { ...c, stats: Object.fromEntries(Object.entries(c.stats).map(([k, v]) => [k, Math.min(97, Number(v) || 0)])) };
+}
+
 export function cameoCard(c, id, esc) {
+  c = capped(c);
   const n = ++uid;
   const values = STATS.map(([k]) => c.stats?.[k]);
   const level = values.every(Boolean) ? Math.min(99, Math.round(values.reduce((a, b) => a + b) / values.length)) : "?";
@@ -131,6 +138,7 @@ document.addEventListener("click", (e) => {
 });
 
 export function miniCard(c, id, esc) {
+  c = capped(c);
   const [rank] = grade(c.stats);
   return `<div class="mini" data-accent data-id="${esc(id || "")}">
     <div class="mini-art">${c.imageUrl ? `<img src="${esc(c.imageUrl)}" alt="">` : `<b>${esc((c.name || "?")[0])}</b>`}<span>${rank}</span></div>

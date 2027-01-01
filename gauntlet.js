@@ -1,9 +1,9 @@
 // The Gauntlet: four warriors, then Lord Ruler Zen. Progress is saved on this phone.
-import { cameoCard, miniCard } from "./card.js";
+import { cameoCard, miniCard, capped } from "./card.js";
 import { arenaClash, setTheme } from "./arena.js";
 
 const foe = (key, name, role, arena, s, abilities, description, clue) =>
-  ({ key, name, role, arena, abilities, description, clue, universe: "The Gauntlet", imageUrl: `./assets/g-${key}.jpg`,
+  ({ gauntlet: true, key, name, role, arena, abilities, description, clue, universe: "The Gauntlet", imageUrl: `./assets/g-${key}.jpg`,
     stats: { power: s[0], strength: s[1], speed: s[2], durability: s[3] } });
 
 const FOES = [
@@ -24,6 +24,12 @@ const PHASES = [
   { name: "Lord's Rules", arena: "Celestial ruins", text: "His domain obeys him. The Rules hit far harder.", line: "Here, even your strength needs my permission." },
   { name: "Soul Dominion", arena: "Volcano", text: "The underworld answers. He tears at souls and wields every absorbed power at once.", line: "Your soul was mine before you arrived." }
 ];
+const TACTICS = {
+  "Rush": "attack first and hard, strong against casters, risky against counters",
+  "Defend": "guard and outlast, saving health, but slow to finish",
+  "Bait": "feign an opening and counter, strong against aggressive or overconfident foes",
+  "Analyse": "study first and strike a weakness, strong when clues are known"
+};
 const RULES = [
   ["Suppression", "one of your fighter's strongest abilities is weakened"],
   ["Binding", "your fighter's movement is restricted"],
@@ -90,23 +96,29 @@ export function openGauntlet({ root, characters, uid, api, esc, toast }) {
     page(`<h3>☠️ ZEN STANDS</h3><p>${esc(run.note)}</p>${end}`);
     return bindEnd();
   }
-  page(`${run.note ? `<div class="card">${esc(run.note)}</div>` : ""}<p class="eyebrow">${boss ? `PHASE ${run.phase + 1} OF 3 · ZEN ${run.bossHp}%` : `WARRIOR ${run.stage + 1} OF 4`} · ${(boss ? phase.arena : enemy.arena).toUpperCase()}</p>${boss ? `<div class="card"><h3>${phase.name}</h3><p><i>“${phase.line}”</i></p><p>${phase.text}</p><p><b>📜 Rule of ${rule[0]}:</b> ${rule[1]}.</p></div><meter min="0" max="100" value="${run.bossHp}" style="width:100%"></meter>` : ""}${cameoCard(enemy, "", esc)}${scout}<p>Tap your fighter:</p>${grid(ready.map(mine))}${end}`);
+  page(`${run.note ? `<div class="card">${esc(run.note)}</div>` : ""}<p class="eyebrow">${boss ? `PHASE ${run.phase + 1} OF 3 · ZEN ${run.bossHp}%` : `WARRIOR ${run.stage + 1} OF 4`} · ${(boss ? phase.arena : enemy.arena).toUpperCase()}</p>${boss ? `<div class="card"><h3>${phase.name}</h3><p><i>“${phase.line}”</i></p><p>${phase.text}</p><p><b>📜 Rule of ${rule[0]}:</b> ${rule[1]}.</p></div><meter min="0" max="100" value="${run.bossHp}" style="width:100%"></meter>` : ""}${cameoCard(enemy, "", esc)}${scout}<div class="form-field"><label>🎯 Tactic</label><select id="g-tactic">${Object.entries(TACTICS).map(([k, v]) => `<option value="${k}">${k}: ${v}</option>`).join("")}</select></div><label class="card" style="display:block"><input type="checkbox" id="g-ult"> 💥 Use ultimate (first ability, once per run for each fighter)</label><p>Tap your fighter:</p>${grid(ready.map(mine))}${end}`);
   bindEnd();
   let busy = false;
   root.querySelectorAll("[data-pick]").forEach((el) => el.onclick = async () => {
     if (busy) return;
     busy = true;
-    const c = mine(el.dataset.pick);
+    const c = capped(mine(el.dataset.pick));
+    // Ability budget: four powers, and the first is the ultimate.
+    const powers = [].concat(c.abilities || []).slice(0, 4);
+    const tactic = root.querySelector("#g-tactic").value, ult = root.querySelector("#g-ult").checked;
+    run.ult = run.ult || {};
+    if (ult && (run.ult[c.id] || !powers.length)) { busy = false; return toast(powers.length ? `${c.name} already used their ultimate.` : `${c.name} has no abilities.`); }
     const dossier = (x) => Object.fromEntries(["name", "role", "universe", "description", "abilities", "feats", "weaknesses", "stats"].map((k) => [k, x?.[k] ?? ""]));
     try {
       const result = await arenaClash([c, enemy].map((x) => miniCard(x, "", esc)), [c.name, enemy.name], api("/api/groq", {
         task: "gauntlet",
         payload: {
-          characterA: { ...dossier(c), health: run.hp[c.id] ?? 100 },
+          characterA: { ...dossier(c), abilities: ult ? powers : powers.slice(1), tactic: `${tactic}: ${TACTICS[tactic]}`, ultimateUsed: ult ? powers[0] : "none", health: run.hp[c.id] ?? 100 },
           characterB: { ...dossier(enemy), health: boss ? run.bossHp : 100, absorbed: boss ? [...FOES.slice(0, 4), ...run.taken.map(mine)].map(dossier) : [] },
           conditions: { arena: boss ? phase.arena : enemy.arena, bossPhase: boss ? `${phase.name}: ${phase.text}` : "", activeRule: boss ? `Rule of ${rule[0]}: ${rule[1]}` : "", finalBoss: boss, knownWeaknesses: boss ? FOES.slice(0, 4).map((f) => f.clue) : [] }
         }
       }), boss ? phase.arena : enemy.arena, boss ? "zen" : undefined);
+      if (ult) run.ult[c.id] = true;
       const victory = /A wins/i.test(result.verdict);
       const story = String(result.report || "").replace(/Character A\b/g, () => c.name).replace(/Character B\b/g, () => enemy.name).slice(0, 900);
       const clamp = (n, low, high, other) => Math.max(low, Math.min(high, Math.round(Number(n)) || other));
