@@ -46,7 +46,7 @@ export async function callGroq(systemPrompt, userPayload, options = {}) {
   }
 
   const deadline = Date.now() + (options.timeoutMs ?? 55000);
-  let failure;
+  let failure, backup;
   for (const provider of providers) {
     const left = deadline - Date.now();
     if (left < 5000) break;
@@ -57,13 +57,17 @@ export async function callGroq(systemPrompt, userPayload, options = {}) {
       console.error(`${provider.name} failed:`, err.status, err.detail || err.message);
       // Keep the first reason: it is the main provider's.
       failure ??= err;
+      if (provider.name.startsWith("Gemini")) backup ??= err.status || err.name;
     }
   }
   const status = failure?.status || 502;
   const err = new Error(status !== 429 ? "The arena judge could not finish that. Please try again." :
     /per day|\((RPD|TPD)\)/i.test(failure.detail || "") ? "The arena judge has reached today's limit. Please try again later." :
     "The arena is busy right now. Wait a minute and try again.");
-  err.status = status;
+  // A short code shows whether the backup ran, without exposing account details.
+  err.message += !process.env.GEMINI_API_KEY ? " (Backup: no key found)" : ` (Backup: ${backup || "no time left"})`;
+  // A rejected AI key must not look like the player's own sign-in failing.
+  err.status = status === 401 || status === 403 ? 502 : status;
   throw err;
 }
 
