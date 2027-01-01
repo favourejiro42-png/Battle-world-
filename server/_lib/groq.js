@@ -31,7 +31,7 @@ export async function callGroq(systemPrompt, userPayload, options = {}) {
   }
 
   const messages = [
-    { role: "system", content: systemPrompt + " Write all text in plain, simple English sentences. Never use markdown, headings, asterisks, tables or decorative symbols. Call fighters by their names." },
+    { role: "system", content: systemPrompt + " Write all text in plain, simple English sentences. Never use markdown, headings, asterisks, tables or decorative symbols. Call fighters by their names in story text. In winner and verdict fields, use exactly the values requested, such as A or B." },
     { role: "user", content: serialized },
   ];
   const providers = [];
