@@ -1,11 +1,11 @@
 /**
- * Shared Groq client used by every protected AI endpoint.
- * The GROQ_API_KEY lives only in Vercel environment variables.
+ * Shared AI client for every protected AI endpoint: Groq first, Gemini as the backup.
+ * The GROQ_API_KEY and GEMINI_API_KEY live only in Vercel environment variables.
  */
 
 export async function callGroq(systemPrompt, userPayload, options = {}) {
   const apiKey = process.env.GROQ_API_KEY;
-  if (!apiKey) {
+  if (!apiKey && !process.env.GEMINI_API_KEY) {
     const err = new Error("GROQ_API_KEY is not configured on the server.");
     err.status = 500;
     throw err;
@@ -30,59 +30,56 @@ export async function callGroq(systemPrompt, userPayload, options = {}) {
     throw err;
   }
 
-  let upstream;
-  try {
-    upstream = await fetch("https://api.groq.com/openai/v1/chat/completions", {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${apiKey}`,
-        "Content-Type": "application/json",
-      },
-      signal: AbortSignal.timeout(options.timeoutMs ?? 55000),
-      body: JSON.stringify({
-        model,
-        temperature,
-        max_completion_tokens: maxTokens,
-        reasoning_effort: "low",
-        response_format: { type: "json_object" },
-        messages: [
-          { role: "system", content: systemPrompt + " Write all text in plain, simple English sentences. Never use markdown, headings, asterisks, tables or decorative symbols. Call fighters by their names." },
-          { role: "user", content: serialized },
-        ],
-      }),
-    });
-  } catch (err) {
-    const e = new Error("The AI provider timed out. Please try again.");
-    e.status = 504;
-    throw e;
+  const messages = [
+    { role: "system", content: systemPrompt + " Write all text in plain, simple English sentences. Never use markdown, headings, asterisks, tables or decorative symbols. Call fighters by their names." },
+    { role: "user", content: serialized },
+  ];
+  const providers = [];
+  if (apiKey) providers.push({ name: "Groq", url: "https://api.groq.com/openai/v1/chat/completions", key: apiKey,
+    body: { model, temperature, max_completion_tokens: maxTokens } });
+  if (process.env.GEMINI_API_KEY) {
+    // Two free-tier models, so one being full does not stop the fight.
+    for (const name of [process.env.GEMINI_MODEL || "gemini-3.8-flash", "gemini-3.5-flash-lite"]) {
+      providers.push({ name: `Gemini ${name}`, url: "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions",
+        key: process.env.GEMINI_API_KEY, body: { model: name, max_tokens: Math.max(maxTokens, 8192) } });
+    }
   }
 
+  const deadline = Date.now() + (options.timeoutMs ?? 55000);
+  let failure;
+  for (const provider of providers) {
+    const left = deadline - Date.now();
+    if (left < 5000) break;
+    try {
+      return await ask(provider, messages, left);
+    } catch (err) {
+      // The provider's own text can name the account, so it goes to the logs only.
+      console.error(`${provider.name} failed:`, err.status, err.detail || err.message);
+      // Keep the first reason: it is the main provider's.
+      failure ??= err;
+    }
+  }
+  const status = failure?.status || 502;
+  const err = new Error(status !== 429 ? "The arena judge could not finish that. Please try again." :
+    /per day|\((RPD|TPD)\)/i.test(failure.detail || "") ? "The arena judge has reached today's limit. Please try again later." :
+    "The arena is busy right now. Wait a minute and try again.");
+  err.status = status;
+  throw err;
+}
+
+async function ask(provider, messages, timeoutMs) {
+  const upstream = await fetch(provider.url, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${provider.key}`, "Content-Type": "application/json" },
+    signal: AbortSignal.timeout(timeoutMs),
+    body: JSON.stringify({ ...provider.body, reasoning_effort: "low", response_format: { type: "json_object" }, messages }),
+  });
   const data = await upstream.json().catch(() => ({}));
   if (!upstream.ok) {
-    // The provider's own text names the account, so it goes to the logs only.
-    console.error("Groq error:", upstream.status, data?.error?.message);
-    const detail = String(data?.error?.message || "");
-    const err = new Error(upstream.status !== 429 ? "The arena judge could not finish that. Please try again." :
-      /per day|\((RPD|TPD)\)/i.test(detail) ? "The arena judge has reached today's limit. Please try again later." :
-      "The arena is busy right now. Wait a minute and try again.");
-    err.status = upstream.status >= 400 && upstream.status < 600 ? upstream.status : 502;
-    throw err;
+    const error = Array.isArray(data) ? data[0]?.error : data?.error;
+    throw Object.assign(new Error("Provider error"), { status: upstream.status, detail: String(error?.message || "") });
   }
-
-  const content = data?.choices?.[0]?.message?.content;
-  if (!content) {
-    const err = new Error("The AI provider returned an empty response. Please try again.");
-    err.status = 502;
-    throw err;
-  }
-
-  let parsed;
-  try {
-    parsed = JSON.parse(content);
-  } catch (err) {
-    const e = new Error("The AI response could not be parsed. Please try again.");
-    e.status = 502;
-    throw e;
-  }
-  return parsed;
+  const content = String(data?.choices?.[0]?.message?.content || "").replace(/^\s*```(json)?|```\s*$/g, "");
+  // An empty or broken answer throws here, so the next provider gets a turn.
+  return JSON.parse(content);
 }
