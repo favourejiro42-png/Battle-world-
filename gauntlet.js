@@ -96,7 +96,7 @@ export function openGauntlet({ root, characters, uid, api, esc, toast }) {
     page(`<h3>☠️ ZEN STANDS</h3><p>${esc(run.note)}</p>${end}`);
     return bindEnd();
   }
-  page(`${run.note ? `<div class="card">${esc(run.note)}</div>` : ""}<p class="eyebrow">${boss ? `PHASE ${run.phase + 1} OF 3 · ZEN ${run.bossHp}%` : `WARRIOR ${run.stage + 1} OF 4`} · ${(boss ? phase.arena : enemy.arena).toUpperCase()}</p>${boss ? `<div class="card"><h3>${phase.name}</h3><p><i>“${phase.line}”</i></p><p>${phase.text}</p><p><b>📜 Rule of ${rule[0]}:</b> ${rule[1]}.</p></div><meter min="0" max="100" value="${run.bossHp}" style="width:100%"></meter>` : ""}${cameoCard(enemy, "", esc)}${scout}<div class="form-field"><label>🎯 Tactic</label><select id="g-tactic">${Object.entries(TACTICS).map(([k, v]) => `<option value="${k}">${k}: ${v}</option>`).join("")}</select></div><label class="card" style="display:block"><input type="checkbox" id="g-ult"> 💥 Use ultimate (first ability, once per run for each fighter)</label><p>Tap your fighter:</p>${grid(ready.map(mine))}${end}`);
+  page(`${run.note ? `<div class="card">${esc(run.note)}</div>` : ""}<p class="eyebrow">${boss ? `PHASE ${run.phase + 1} OF 3 · ZEN ${run.bossHp}%` : `WARRIOR ${run.stage + 1} OF 4`} · ${(boss ? phase.arena : enemy.arena).toUpperCase()}</p>${boss ? `<div class="card"><h3>${phase.name}</h3><p><i>“${phase.line}”</i></p><p>${phase.text}</p><p><b>📜 Rule of ${rule[0]}:</b> ${rule[1]}.</p></div><meter min="0" max="100" value="${run.bossHp}" style="width:100%"></meter>` : ""}${cameoCard(enemy, "", esc)}${scout}<div class="form-field"><label>🎯 Tactic</label><select id="g-tactic">${Object.entries(TACTICS).map(([k, v]) => `<option value="${k}">${k}: ${v}</option>`).join("")}</select></div><label class="card" style="display:block"><input type="checkbox" id="g-ult"> 💥 Use ultimate (first ability, once per run for each fighter)</label>${boss && run.taken.length ? `<div class="card"><b>⛓️ Captured by Zen (he is using their powers)</b><p>${run.taken.map((id) => esc(mine(id)?.name || "Fighter")).join(", ")}</p></div>` : ""}<p>Tap your fighter:</p>${grid(ready.map(mine))}${end}`);
   bindEnd();
   let busy = false;
   root.querySelectorAll("[data-pick]").forEach((el) => el.onclick = async () => {
@@ -123,7 +123,7 @@ export function openGauntlet({ root, characters, uid, api, esc, toast }) {
       const story = String(result.report || "").replace(/Character A\b/g, () => c.name).replace(/Character B\b/g, () => enemy.name).slice(0, 900);
       const clamp = (n, low, high, other) => Math.max(low, Math.min(high, Math.round(Number(n)) || other));
       // Each boss phase has its own health bar.
-      const nextPhase = () => { run.phase++; run.bossHp = 100; if (run.phase >= PHASES.length) run.stage = 5; };
+      const nextPhase = () => { run.taken = []; run.phase++; run.bossHp = 100; if (run.phase >= PHASES.length) run.stage = 5; };
       if (victory) {
         run.hp[c.id] = clamp(result.winnerHealth, 1, Math.max(1, (run.hp[c.id] ?? 100) - (boss ? 50 : 20)), (run.hp[c.id] ?? 100) - (boss ? 55 : 35));
         if (boss) { run.bossHp -= 60; if (run.bossHp <= 0) nextPhase(); } else run.stage++;
@@ -137,7 +137,7 @@ export function openGauntlet({ root, characters, uid, api, esc, toast }) {
         }
       }
       if (boss) delete run.rule;
-      run.note = `${victory ? `${c.name} beat ${enemy.name}.` : `${c.name} fell to ${enemy.name}.`} ${story}`;
+      run.note = `${victory ? `${c.name} beat ${enemy.name}.` : boss ? `Zen captured ${c.name}.` : `${c.name} fell to ${enemy.name}.`} ${story}`;
       save(); draw(); window.scrollTo(0, 0);
     } catch (error) { busy = false; toast(error.message || "The fight could not be judged."); }
   });
